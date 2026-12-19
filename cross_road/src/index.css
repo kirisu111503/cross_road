@@ -1,18 +1,56 @@
+@import '@fontsource/press-start-2p/latin.css';
+
 * {
-  box-sizing: border-box; /* Include padding and border in element's total width and height */
-  margin: 0; /* Reset all margins */
-  padding: 0; /* Reset all padding */
+  box-sizing: border-box;
 }
-
-html, body {
-  margin: 0; /* Ensure no margin is applied */
-  padding: 0; /* Ensure no padding is applied */
-  width: 100vw; /* Full width */
-  height: 100vh; /* Full height */
+body,
+h1,
+h2,
+p {
+  margin: 0;
 }
-
-#yourCanvasId {
-  display: block; /* Remove inline spacing caused by default canvas styling */
-  width: 100%; /* Ensure full width */
-  height: 100%; /* Ensure full height */
+:root {
+  font-family: 'Press Start 2P', monospace;
+  color: #fff;
+  background: #243762;
+  --ink: #121d40;
+  --gold: #ffdb39;
+  --edge: clamp(3px, 0.48vmin, 6px);
+  --inset: clamp(12px, 3vmin, 32px);
+}
+body {
+  overscroll-behavior: none;
+}
+button,
+a {
+  color: inherit;
+  font: inherit;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+button {
+  border: 0;
+  cursor: pointer;
+  padding: 0;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 5px;
+}
+button,
+.game {
+  user-select: none;
+  -webkit-user-select: none;
+}
+canvas,
+svg {
+  display: block;
+  image-rendering: pixelated;
+}
+svg {
+  width: 1em;
+  height: 1em;
+  flex: none;
+  fill: currentColor;
 }

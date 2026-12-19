@@ -1,0 +1,148 @@
+.offline-download {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  padding: 0;
+  color: white;
+  background: #101a39;
+}
+.hide-download {
+  position: absolute;
+  top: var(--inset);
+  right: var(--inset);
+  min-height: 42px;
+  font-size: clamp(10px, 1.5vmin, 14px);
+}
+.loading-screen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #101a39;
+}
+.loading-screen .skyline {
+  width: 100%;
+  height: 60%;
+  object-fit: cover;
+  object-position: center bottom;
+  display: block;
+}
+.loading-screen .logo {
+  top: 24%;
+  transform: translate(-50%, -50%);
+  width: min(65dvh, 84vw);
+}
+.loading-road {
+  position: relative;
+  height: 11%;
+  background: #2d3b62;
+  border-block: 0.9dvh solid #8290b3;
+  box-shadow: inset 0 0.7dvh #17264c, 0 0.7dvh #263659;
+}
+.loading-road::before {
+  content: '';
+  position: absolute;
+  inset: auto -18dvh 18% 0;
+  height: 0.8dvh;
+  background: repeating-linear-gradient(90deg, #a4b7d5 0 8dvh, transparent 8dvh 18dvh);
+  animation: road-scroll 0.52s linear infinite;
+}
+.loading-road canvas {
+  position: absolute;
+  height: min(15dvh, 21vw);
+  bottom: 34%;
+  left: 50%;
+  translate: -50% 0;
+  filter: drop-shadow(0 0.6dvh #121d40a6);
+  animation: taxi-ride 0.48s steps(2) infinite alternate;
+}
+.load-progress,
+.load-error {
+  position: absolute;
+  top: 85%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(80vw, 56dvh, 530px);
+  font-size: clamp(10px, min(1.9dvh, 3.2vw), 17px);
+  text-transform: uppercase;
+}
+.load-caption {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  margin-bottom: 1em;
+}
+.load-caption svg {
+  font-size: 1.4em;
+  color: #83f3ff;
+  animation: download-arrow 0.72s steps(4) infinite;
+}
+.load-caption b {
+  margin-left: auto;
+  font-weight: normal;
+  color: var(--gold);
+}
+.load-track {
+  height: 1.6em;
+  background: #253760;
+  border: 0.26em solid #060f25;
+  box-shadow: 0 0 0 0.18em #6276a1;
+  overflow: hidden;
+}
+.load-track div {
+  height: 100%;
+  background: linear-gradient(#fff9ac 20%, #ffda31 20% 72%, #f59423 72%);
+  transition: width 0.2s ease-out;
+}
+.load-track:not([aria-valuenow]) div {
+  width: 30%;
+  animation: start-game 1s ease-in-out infinite alternate;
+}
+.load-details {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 1.2em;
+  color: #c0d4f7;
+  font-size: max(9px, 0.8em);
+}
+.load-error {
+  display: grid;
+  justify-items: center;
+  width: min(90vw, 540px);
+  text-transform: none;
+  gap: 1em;
+  text-align: center;
+  line-height: 1.6;
+}
+.load-error button {
+  min-height: 42px;
+}
+@keyframes road-scroll {
+  to { transform: translateX(-18dvh); }
+}
+@keyframes taxi-ride {
+  to { transform: translateY(-0.6dvh); }
+}
+@keyframes download-arrow {
+  50% { transform: translateY(0.18em); }
+}
+@keyframes start-game {
+  to { transform: translateX(233%); }
+}
+@media (max-height: 480px) {
+  .load-progress { width: min(80vw, 300px); }
+  .load-caption { margin-bottom: 0.7em; }
+  .load-details { margin-top: 0.9em; }
+  .load-error { top: 86%; gap: 0.4em; font-size: 9px; }
+  .load-error button { min-height: 36px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading-road::before,
+  .loading-road canvas,
+  .load-caption svg,
+  .load-track div {
+    animation: none;
+    transition: none;
+  }
+}

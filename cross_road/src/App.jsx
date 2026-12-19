@@ -1,20 +1,16 @@
-// src/App.jsx
-import React from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';  // Import Router and Routes
-import Homepage from './objects/HomePage.jsx'; // Homepage component
-import AboutGame from './objects/AboutGame.jsx'; // AboutGame component (you'll need to create this if not already done)
-import './App.css';
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import './App.css'
+import Homepage from './objects/HomePage'
+import AboutGame from './objects/AboutGame'
 
-const App = () => {
+export default function App() {
   return (
-    <Router>
+    <BrowserRouter>
       <Routes>
-        {/* Define Routes for each page */}
-        <Route path="/" element={<Homepage />} /> {/* Home page route */}
-        <Route path="/about-game" element={<AboutGame />} /> {/* About Game page route */}
+        <Route path="/" element={<Homepage />}>
+          <Route path="about-game" element={<AboutGame />} />
+        </Route>
       </Routes>
-    </Router>
-  );
-};
-
-export default App;
+    </BrowserRouter>
+  )
+}

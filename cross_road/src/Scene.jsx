@@ -1,663 +1,419 @@
-import { useEffect, useRef, useState } from 'react';
-import * as THREE from 'three';
-import './Scene.css';
-import gsap from 'gsap';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react'
+import PropTypes from 'prop-types'
+import { lives, newGame, pause, press, step } from './game'
+import { maxDashes, notices, powers } from './powers'
+import { skyState } from './weather'
+import { syncRoundAudio } from './ambience'
+import { createFramePacer, createFpsMeter } from './frameTiming'
+import { Icon, Tools } from './objects/Controls'
+import './Scene.css'
 
-// Objects Import
-import directionalLight from './objects/DirectionalLight';
-import pointLight from './objects/PointLight';
-import loadObject from './objects/loadObject';
-import platForm from './objects/Platform';
+const keys = {
+  KeyW: 'up',
+  ArrowUp: 'up',
+  KeyS: 'down',
+  ArrowDown: 'down',
+  KeyA: 'left',
+  ArrowLeft: 'left',
+  KeyD: 'right',
+  ArrowRight: 'right',
+  Space: 'jump',
+  KeyQ: 'dash',
+}
+const dialogs = {
+  paused: ['Paused', 'Resume'],
+  over: ['Game over', 'Try again'],
+  clear: ['You made it!', 'Next level'],
+}
+const timedPowers = ['armor', 'immunity', 'slow']
 
-const background = new THREE.TextureLoader().load('blue-sky.png');
-let camera, scene, renderer;
+function display(g) {
+  const { phase, condition } = skyState(g.weather)
+  return {
+    phase,
+    condition,
+    state: g.state,
+    score: g.score,
+    hearts: g.hearts,
+    dashes: g.dashes,
+    flight: Math.ceil(g.flight * 10) / 10,
+    flying: !!g.move?.flying,
+    armor: Math.ceil(g.armor * 10) / 10,
+    slow: Math.ceil(g.slow * 10) / 10,
+    notice: g.noticeTime > 0 ? g.notice : null,
+    row: Math.floor(g.y * 10) / 10,
+    finish: g.finish,
+    environment: g.environment,
+    immunity: Math.ceil(g.immunity * 10) / 10,
+    delay: Math.ceil(g.wait * 10) / 10,
+    hit: g.hit > 0,
+  }
+}
 
-const Scoreboard = ({ score, hit, speed }) => (
-  <div className="scoreboard">
-    <h2>Level: {score+1}</h2>
-    <h2>Life: {hit}</h2>
-    <h2>Car Speed: {speed} km/h</h2>
-  </div>
-);
+export default function Scene({
+  world,
+  options,
+  quit,
+  music,
+  ambience,
+  effectsVolume,
+  openSettings,
+  muted,
+  toggle,
+  onRecord,
+  lastEnvironment,
+}) {
+  const game = useRef(null)
+  if (!game.current) game.current = newGame(0, lives, Math.random, { environment: lastEnvironment })
+  const [hud, setHud] = useState(() => display(game.current))
+  const [fps, setFps] = useState(null)
+  const [backgrounded, setBackgrounded] = useState(document.hidden)
+  const latest = useRef(hud)
+  const sound = useRef({})
+  const effectLevel = useRef(effectsVolume)
+  useEffect(() => {
+    effectLevel.current = effectsVolume
+    for (const effect of Object.values(sound.current)) effect.volume = effectsVolume
+  }, [effectsVolume])
+  const record = useRef(onRecord)
+  record.current = onRecord
 
-const HitPause = ({ onContinue, onQuit }) => {
-  const hitSoundEffect = useRef(new Audio('/dio_timestop.mp3'));
+  const update = useCallback(() => {
+    const next = display(game.current)
+    if (Object.keys(next).some((key) => next[key] !== latest.current[key])) {
+      latest.current = next
+      setHud(next)
+    }
+  }, [])
+
+  const resume = useCallback(() => {
+    const g = game.current
+    if (g.state === 'clear') {
+      sound.current.clear?.pause()
+      game.current = newGame(g.score, g.hearts, Math.random, g)
+    } else if (g.state === 'over') {
+      sound.current.hit?.pause()
+      game.current = newGame(0, lives, Math.random, { environment: g.environment })
+    } else g.state = 'running'
+    // Retry interrupted playback directly in the button/key gesture.
+    syncRoundAudio(music.current, ambience.current, game.current, document.hidden)
+    setFps(null)
+    update()
+  }, [update, music, ambience])
+
+  const stop = useCallback(() => {
+    pause(game.current)
+    update()
+  }, [update])
 
   useEffect(() => {
-    const audio = hitSoundEffect.current;
-    audio.loop = false;
-    audio.volume = 1;
-    audio.play();
+    syncRoundAudio(music.current, ambience.current, game.current, backgrounded)
+    for (const effect of Object.values(sound.current)) effect.muted = muted || backgrounded
+  }, [hud.state, hud.environment, muted, backgrounded, music, ambience])
 
+  useEffect(() => {
+    const audio = music.current
+    let frame,
+      last = performance.now(),
+      dirty = true
+    const fixedStep = 1 / 120
+    const frameDue = createFramePacer(options.fpsLimit)
+    let countFrame
+    let elapsed = 0
+    function resize() {
+      dirty = true
+    }
+    function playPop() {
+      if (!audio.muted && !document.hidden) ambience.current?.pop(effectLevel.current)
+    }
+    function tick(now) {
+      const delta = Math.max(0, Math.min(0.1, (now - last) / 1000))
+      last = now
+      const g = game.current
+      if (g.state === 'running') {
+        elapsed += delta
+        while (elapsed >= fixedStep) {
+          elapsed -= fixedStep
+          const event = step(g, fixedStep, playPop)
+          if (event) {
+            if (event === 'clear') record.current(g.score)
+            const enabled = event !== 'clear' || options.winnerSounds
+            if (enabled && !audio.muted && effectLevel.current > 0) {
+              const effect = (sound.current[event] ??= new Audio(
+                event === 'hit' ? '/splat.mp3' : '/levelup.mp3',
+              ))
+              effect.currentTime = event === 'hit' ? 0 : 1
+              effect.volume = effectLevel.current
+              effect.play().catch(() => {})
+            }
+          }
+        }
+        // Simulation and input keep their own timing even when a draw is skipped.
+        if (g.state !== 'running' || frameDue(now)) {
+          update()
+          dirty = true
+        }
+      }
+      // Keep bird calls and crickets scheduled even while the result is shown.
+      if (g.state !== 'paused' && !audio.muted && !document.hidden) {
+        ambience.current?.update(g, options.weather)
+      }
+      if (g.state !== 'running') countFrame = null
+      if (dirty) {
+        world.draw(g, now, options)
+        if (options.showFps && g.state === 'running') {
+          countFrame ??= createFpsMeter(setFps)
+          countFrame(now)
+        }
+      }
+      dirty = false
+      frame = requestAnimationFrame(tick)
+    }
+    function keyDown(e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return
+      const g = game.current
+      if (e.code === 'Escape' || e.code === 'KeyP') {
+        if (!e.repeat) {
+          if (g.state === 'paused') resume()
+          else stop()
+        }
+        return
+      }
+      if (g.state !== 'running' || !keys[e.code]) return
+      if (e.code === 'Space' && e.target.matches?.('button:not(.jump):focus-visible')) return
+      e.preventDefault()
+      if (!e.repeat) press(g, e.code, keys[e.code])
+    }
+    function keyUp(e) {
+      game.current.held.delete(e.code)
+    }
+    function background() {
+      setBackgrounded(true)
+      stop()
+    }
+    function visibility() {
+      if (document.hidden) background()
+      else setBackgrounded(false)
+    }
+    // Drag to check either direction without locking the mouse or changing
+    // the movement axes. The camera settles behind the player on release.
+    let drag
+    function lookStart(e) {
+      if (e.button !== 0 || game.current.state !== 'running') return
+      drag = { id: e.pointerId, x: e.clientX }
+      world.canvas.setPointerCapture(e.pointerId)
+    }
+    function lookMove(e) {
+      if (e.pointerId !== drag?.id || game.current.state !== 'running') return
+      game.current.look = Math.max(-1.15, Math.min(1.15, ((drag.x - e.clientX) * 3) / window.innerWidth))
+    }
+    function lookEnd(e) {
+      if (e.pointerId !== drag?.id) return
+      drag = null
+      game.current.look = 0
+    }
+
+    resize()
+    frame = requestAnimationFrame(tick)
+    window.addEventListener('keydown', keyDown)
+    window.addEventListener('keyup', keyUp)
+    window.addEventListener('blur', background)
+    window.addEventListener('focus', visibility)
+    window.addEventListener('resize', resize)
+    document.addEventListener('visibilitychange', visibility)
+    world.canvas.addEventListener('pointerdown', lookStart)
+    world.canvas.addEventListener('pointermove', lookMove)
+    world.canvas.addEventListener('lostpointercapture', lookEnd)
+    const effects = sound.current
     return () => {
-      audio.pause();
-      audio.currentTime = 0;
-    };
-  }, []);
+      cancelAnimationFrame(frame)
+      for (const effect of Object.values(effects)) effect.pause()
+      window.removeEventListener('keydown', keyDown)
+      window.removeEventListener('keyup', keyUp)
+      window.removeEventListener('blur', background)
+      window.removeEventListener('focus', visibility)
+      window.removeEventListener('resize', resize)
+      document.removeEventListener('visibilitychange', visibility)
+      world.canvas.removeEventListener('pointerdown', lookStart)
+      world.canvas.removeEventListener('pointermove', lookMove)
+      world.canvas.removeEventListener('lostpointercapture', lookEnd)
+    }
+  }, [stop, resume, update, music, ambience, world, options])
 
+  function control(action, content) {
+    return (
+      <button
+        key={action}
+        className={`pixel ${action}${action === 'dash' ? dashStyle : ''}`}
+        aria-label={action === 'dash' ? 'Dash' : action}
+        onPointerDown={(e) => {
+          e.preventDefault()
+          e.currentTarget.setPointerCapture(e.pointerId)
+          press(game.current, e.pointerId, action)
+        }}
+        onLostPointerCapture={(e) => game.current.held.delete(e.pointerId)}
+        onClick={(e) => {
+          if (!e.detail) {
+            press(game.current, 'keyboard', action)
+            game.current.held.delete('keyboard')
+          }
+        }}
+      >
+        {content}
+      </button>
+    )
+  }
+
+  const dialog = dialogs[hud.state]
+  const condition = options.weather ? hud.condition : 'clear'
+  const reward = notices[hud.notice]
+  const activePowers = timedPowers.filter((type) => hud[type] > 0)
+  const dashCount = hud.dashes + '/' + maxDashes
+  const cooling = hud.dashes > 0 && hud.delay > 0
+  const dashStyle = !hud.dashes ? ' empty' : cooling ? ' cooling' : ''
+  const flightMeter = (
+    <strong
+      className={hud.flight ? 'flight-time' : 'flight-time empty'}
+      aria-label={`Flight time remaining: ${hud.flight.toFixed(1)} seconds`}
+    >
+      <Icon name="wings" />{hud.flight.toFixed(1)}s
+    </strong>
+  )
   return (
-    <div className="HitPause">
-      <h2>Game over!</h2>
-      <h3>Game Paused</h3>
-      <div className="button-container">
-        <button className="continue-button" onClick={onContinue}>Continue</button>
-        <button className="quit-button" onClick={onQuit}>Quit</button>
+    <>
+      <div className="readouts">
+        <div className="status pixel">
+          <span>LV {hud.state === 'clear' ? hud.score : hud.score + 1}</span>
+          <div className="lives" role="img" aria-label={hud.hearts + ' lives'}>
+            {Array.from({ length: lives }, (_, i) => (
+              <span key={i} className={i < hud.hearts ? '' : 'lost'}>
+                <Icon name="heart" />
+              </span>
+            ))}
+          </div>
+        </div>
+        <div className="route pixel">
+          <span className="location">
+            <span role="img" className="weather" aria-label={hud.phase + ', ' + condition}>
+              <Icon name={hud.phase === 'Night' ? 'moon' : 'sun'} />
+              {condition !== 'clear' && <Icon name={condition} />}
+            </span>
+            {hud.environment}
+          </span>
+          <div
+            className="progress"
+            aria-label="Level progress"
+            role="progressbar"
+            aria-valuemax={hud.finish}
+            aria-valuenow={hud.row}
+          >
+            <div style={{ width: (hud.row / hud.finish) * 100 + '%' }} />
+          </div>
+        </div>
+        {activePowers.length > 0 && (
+          <div className="powers pixel">
+            {activePowers.map((type) => {
+              const { icon, color, duration, label } = powers[type]
+              const name = type === 'slow' ? 'Slow' : label
+              return (
+                <div key={type} role="timer" aria-label={name} style={{ color }}>
+                  <Icon name={icon} />
+                  <span>{name}</span>
+                  {hud[type].toFixed(1)}s
+                  <div className="power-track">
+                    <div style={{ transform: `scaleX(${hud[type] / duration})` }} />
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
       </div>
-    </div>
-  );
-};
-
-const GameFinish = ({ onContinue }) => {
-  const finishSoundEffect = useRef(new Audio('/levelup.mp3'));
-
-  useEffect(() => {
-    const audio = finishSoundEffect.current;
-    audio.currentTime = 1;
-    audio.loop = false;
-    audio.volume = 1;
-    audio.play();
-
-    return () => {
-      audio.pause();
-      audio.currentTime = 0;
-    };
-  }, []);
-
-  return (
-    <div className="GameFinish">
-      <h2>You made it!</h2>
-      <h3>Advancing to the next level!</h3>
-      <div className="button-container">
-        <button className="continue-button" onClick={onContinue}>Continue</button>
-      </div>
-    </div>
-  );
-};
-
-const GameIntro = ({ onContinue }) => (
-  <div className="GameIntro">
-    <h2>Welcome to Slime on Road</h2>
-    <p>Help Rimuru cross the chaotic streets without getting hit 5 times!</p>
-    <p>Navigate through speeding vehicles. Use Rimuru's special abilities like jumping, teleporting press 'q' 3 seconds coldown, and quick reflexes to survive!</p>
-    <div className="button-container">
-      <button className="continue-button" onClick={onContinue}>Continue</button>
-    </div>
-  </div>
-);
-
-const handleResize = () => {
-  const width = window.innerWidth;
-  const height = window.innerHeight;
-  camera.aspect = width / height;
-  camera.updateProjectionMatrix();
-  renderer.setSize(width, height);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-};
-
-const Scene = ({ onQuit }) => {
-  const mountRef = useRef(null);
-  const navigate = useNavigate();
-  const [loading, setLoading] = useState(true);
-  const [loadingProgress, setLoadingProgress] = useState(0);
-  const [carSpeed, setCarSpeed] = useState(0.5);
-  const [score, setScore] = useState(0);
-  const [hit, setHit] = useState(5);
-  const [showHit, setShowHit] = useState(false);
-  const [showScoreBoard, setShowScoreBoard] = useState(false);
-  const [showFinish, setShowFinish] = useState(false);
-  const [showIntro, setShowIntro] = useState(true);
-  const [pause, setPause] = useState(false);
-
-  let activeCars = new Set();
-  let allCars = new Set();
-  let myPlayer;
-  const speed = 0.3;
-  const keysPressed = {};
-  const sensitivity = 0.0005;
-  let yaw = 0;
-  let pitch = 0;
-  let isJumping = false;
-  let verticalVelocity = 0;
-  const gravity = -0.0085;
-  let isDashing = false;
-  const dashDistance = 5;
-  const dashCooldown = 3000;
-  let lastDashTime = 0;
-
-  const cleanupResources = () => {
-    // Stop all audio
-    const audioElements = document.getElementsByTagName('audio');
-    Array.from(audioElements).forEach(audio => {
-      audio.pause();
-      audio.currentTime = 0;
-    });
-
-    // Clean up Three.js
-    if (renderer) {
-      renderer.dispose();
-      if (renderer.domElement && mountRef.current) {
-        mountRef.current.removeChild(renderer.domElement);
-      }
-    }
-
-    // Clear event listeners
-    window.removeEventListener('resize', handleResize);
-  };
-
-  const handleContinue = () => {
-    setShowHit(false);
-    setShowScoreBoard(true);
-  };
-
-  const handleQuit = () => {
-    cleanupResources();
-    onQuit();
-    navigate('/', { replace: true });
-  };
-
-  // Rest of your existing Scene component code...
-  // (Keep all the useEffect hooks, game logic, and render methods the same)
-  useEffect(() => {
-    // Initialize scene, camera, and renderer
-    scene = new THREE.Scene();
-    camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-    camera.position.set(0, 5, 4); // Adjusted camera position for better visibility
-
-    renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-   
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    mountRef.current.appendChild(renderer.domElement);
-
-    // Lighting setup
-    const ambientLight = new THREE.AmbientLight(0x404040);
-    scene.add(ambientLight);
-    const directLight = directionalLight(0, 100, 0);
-    const pointlight = pointLight(10, 10, 10);
-    scene.add(directLight);
-    //scene.add(ambientLight);
-    scene.add(pointlight);
-
-    // Add a Hemisphere Light for ambient illumination
-    const hemisphereLight = new THREE.HemisphereLight(0xffeeb1, 0x080820, 0.5); // Light from above
-    scene.add(hemisphereLight);
-
-    const skyGeometry = new THREE.SphereGeometry(window.innerHeight, 50, 50);  // Adjust radius to suit your scene
-    const skyMaterial = new THREE.MeshBasicMaterial({
-      map: background,  // Assuming 'background' is the texture you've loaded
-      side: THREE.BackSide // To make the texture appear on the inside of the sphere
-    });
-
-    // Create the mesh
-    const sky = new THREE.Mesh(skyGeometry, skyMaterial);
-    scene.add(sky);
-
-    window.addEventListener('resize', handleResize);
-
-    // Create platform and add to scene
-    const platformWidth = 500; // x
-    const platformHeight = 10; // y
-    const platformLength = 300;// z
-    const platform = platForm(platformWidth, platformHeight, platformLength+300);
-    const groundLevel = platformHeight-4.409;
-    scene.add(platform);
-
-    async function loadRoad(x = 0, z = 0, sx = 3, sz = 0.25) {
-      try {
-        const road = await loadObject('lowpoly_road.glb', sx, 0.05, sz, setLoadingProgress); // Load model with progress callback
-        setLoading(false); // Set loading to false after first render
-        road.position.y = groundLevel-0.68;
-        road.castShadow = true;
-        road.receiveShadow = true;
-        road.rotation.y = Math.PI/2;
-
-        road.position.x = x;
-        road.position.z = z;
-        platform.add(road);
-
-      } catch (error) {
-        console.error('Error loading player:', error);
-        setLoading(false); // Stop loading indicator on error
-      }
-    }
-
-
-   
-
-    async function loadBuilding(buildingPath, x = 0, z = 0, y = 0, sx = 0.5, sy = 0.5, sz = 0.5, rotation = Math.PI) {
-      try {
-        setLoading(true);
-        //const buildingGLB = 'asia_building.glb';
-        const bulding = await loadObject(buildingPath, sx, sy, sz, setLoadingProgress);
-        setLoading(false);
-        bulding.position.set(x, y, z);
-        bulding.castShadow = true;
-        bulding.receiveShadow = true;
-        bulding.rotation.y = rotation;
-    
-        platform.add(bulding);
-
-      } catch (error) {
-        console.error('Error loading building:', error);
-        setLoading(false);
-      }
-    }
-
-    function carMove(car, targetZ = 254) {
-      const moveInterval = setInterval(() => {
-        // Move the car along the Z-axis towards the targetZ
-        if (car.position.z > -(targetZ) && car.rotation.y === Math.PI) {
-          car.position.z -= carSpeed; // Move the car towards targetZ
-        } else if (car.position.z < targetZ && car.rotation.y === (2 * Math.PI)) {
-          car.position.z += carSpeed; 
-        } else {
-          // Car has reached its destination, remove it from the scene
-          clearInterval(moveInterval);
-          removeGLBModel(car);
-          activeCars.delete(car.position.z); // Ensure the car is no longer active
-        }
-        allCars.add(car);
-      }, 4);
-    }
-
-    async function spawnCar(x = 0, z = 0, sx = 4, sy = 4, sz = 4, rotation = Math.PI) {
-      try {
-        const vehicles = ['car-police.glb', 'car-ambulance-pickup.glb', 'car-taxi.glb', 'car-baywatch.glb', 'car-tow-truck.glb', 'car-truck-dump.glb'];
-        const car = await loadObject(vehicles[Math.floor(Math.random() * vehicles.length)], sx, sy, sz, setLoadingProgress);
-        setLoading(false);
-        car.position.set(x, groundLevel - 0.6, z);
-        car.castShadow = true;
-        car.receiveShadow = true;
-        car.rotation.y = rotation;
-    
-        platform.add(car);
-        carMove(car);
-    
-        // Add the car to the active set
-        activeCars.add(car.position.z);
-        // Set a timeout to remove the car after a period of time
-        setTimeout(() => {
-          removeGLBModel(car);
-          activeCars.delete(car.position.z); // Remove from active cars once it's gone
-        }, 10000); // Remove car after 10 seconds
-      } catch (error) {
-        console.error('Error loading vehicle:', error);
-        setLoading(false);
-      }
-    }
-
-    function removeGLBModel(model) {
-      // Traverse through all children of the model
-      model.traverse((child) => {
-          if (child.isMesh) {
-              // Dispose geometry
-              child.geometry.dispose();
-              
-              // Dispose materials and their textures
-              if (child.material) {
-                  if (Array.isArray(child.material)) {
-                      child.material.forEach((material) => {
-                          disposeMaterial(material);
-                      });
-                  } else {
-                      disposeMaterial(child.material);
-                  }
-              }
-          }
-      });
-      // Remove the model from its parent
-      if (model.parent) {
-          model.parent.remove(model);
-      }
-    }
-  
-    // Helper function to dispose materials and their textures
-    function disposeMaterial(material) {
-        if (material.map) material.map.dispose(); // Dispose texture map
-        if (material.lightMap) material.lightMap.dispose(); // Dispose light map
-        if (material.bumpMap) material.bumpMap.dispose(); // Dispose bump map
-        if (material.normalMap) material.normalMap.dispose(); // Dispose normal map
-        if (material.specularMap) material.specularMap.dispose(); // Dispose specular map
-        material.dispose(); // Finally dispose the material itself
-    }
-
-    // Load Player model (only once)
-    async function loadPlayer() {
-      try {
-        const player = await loadObject('slime.glb', 1, 1, 1, setLoadingProgress); // Load player model with progress callback
-        setLoading(false); // Set loading to false after first render
-        player.position.y = groundLevel;
-        player.position.x = -(platformWidth/2)-10;
-        player.castShadow = true;
-        platform.add(player);
-        myPlayer = new THREE.Box3().setFromObject(player);
-
-        // Movement and camera update
-        function updateCamera() {
-            // Position the camera behind the player based on yaw (left/right)
-            const cameraDistance = 6;  // Distance between the player and camera
-            const heightOffset = 2.5;
-            
-            // Adjust the camera position relative to the player's rotation
-            camera.position.x = player.position.x - Math.sin(player.rotation.y) * cameraDistance; // Behind player on the x-axis
-            camera.position.z = player.position.z - Math.cos(player.rotation.y) * cameraDistance; // Behind player on the z-axis
-            camera.position.y = player.position.y + heightOffset;   // Adjust camera height based on pitch
-          
-            camera.lookAt(player.position); // Always look at the player
-            camera.position.y = groundLevel+2.5;
-            // Ensure the player is always facing the direction of yaw
-            player.rotation.y = yaw + Math.PI;
-        }
-
-        function checkCollision() {
-          const playerBox = new THREE.Box3().setFromObject(player);
-          const hitSoundEffect = new Audio('/splat.mp3'); // Create the audio instance once
-          
-          allCars.forEach((car) => {
-            const carBox = new THREE.Box3().setFromObject(car);
-            if (playerBox.intersectsBox(carBox)) {
-              // Configure and play the audio
-              hitSoundEffect.loop = false;
-              hitSoundEffect.volume = 1;
-              hitSoundEffect.play();
-            
-              // Restart here
-              player.position.x = -(platformWidth / 2) - 10;
-              player.position.z = 0;
-            
-              setHit((prev) => {
-                let newHit;
-                if (prev === 1) {
-                  newHit = 5;
-                  setScore(0);
-                  setCarSpeed(0.5);
-                  setShowHit(true);
-                  setShowScoreBoard(false);
-                } else {
-                  newHit = prev - 1;
-                }
-                return newHit;
-              });
-        
-              const movement = [' ', 'q', 'w', 's', 'a', 'd', 'arrowUp', 'arrowDown', 'arrowRight', 'arrowLeft'];
-              movement.forEach((key) => {
-                keysPressed[key] = false;
-              });
-            }
-          });
-        
-          allCars = new Set();
-        }
-        
-
-        function finishLine() {
-          if (player.position.x >= 170) {
-            // Update the score
-            setScore((prevScore) => prevScore + 1);
-      
-            // Increase speed (optional)
-            setCarSpeed((prevSpeed) => prevSpeed + 0.05);
-            setShowFinish(true);
-            setShowScoreBoard(false);
-            // Reset player position
-            player.position.x = -(platformWidth / 2) - 10;
-            player.position.z = 0;
-            
-              const movement = ['w', 's', 'a', 'd', 'arrowUp', 'arrowDown', 'arrowRight', 'arrowLeft'];
-              movement.forEach((keys) =>{
-                keysPressed[keys] = false;
-            });
-        }
-        }
-        
-
-        // Handle player movement and jumping logic
-        function handleMovement() {
-          // Move player based on key input
-          if(player.position.x)
-          if (keysPressed['d'] || keysPressed['ArrowRight']) {
-            player.position.x += speed * Math.sin(yaw); // Move in the direction of yaw
-            player.position.z += speed * Math.cos(yaw);
-          }
-
-          if (keysPressed['a'] || keysPressed['ArrowLeft']) {
-            player.position.x -= speed * Math.sin(yaw); // Move backward
-            player.position.z -= speed * Math.cos(yaw);
-          }
-
-          if (keysPressed['s'] || keysPressed['ArrowDown']) {
-            player.position.x -= speed * Math.cos(yaw); // Move left
-            player.position.z += speed * Math.sin(yaw);
-          }
-
-          if (keysPressed['w'] || keysPressed['ArrowUp']) {
-            player.position.x += speed * Math.cos(yaw); // Move right
-            player.position.z -= speed * Math.sin(yaw);
-          }
-
-          player.rotation.y = yaw + ((Math.PI)/2.1);
-          finishLine();
-          // Clamp player position within platform boundaries (optional, you can change the bounds as needed)
-          //player max
-          player.position.x = Math.max(-247.64, Math.min(247.64, player.position.x));
-          player.position.z = Math.max(-47.90 , Math.min(47.90 , player.position.z));
-
-          //console.log(`x:${player.position.x} z:${player.position.z}`);
-          // Handle jump (vertical movement)
-          if (isJumping) {
-            // Update player’s vertical position
-            player.position.y += verticalVelocity; 
-          
-            // Apply gravity
-            verticalVelocity += gravity; 
-          
-            // Add slime-like squish/stretch effect
-            if (verticalVelocity > 0) {
-              // While ascending, stretch vertically and compress horizontally
-              player.scale.set(0.7, 1.1, 1);
-            } else {
-              // While descending, compress vertically and stretch horizontally
-              player.scale.set(1.1, 0.7, 1);
-            }
-          
-            // Check if the player lands back on the ground
-            if (player.position.y <= groundLevel) {
-              player.position.y = groundLevel; // Stop at ground level
-              isJumping = false; // End jump
-              verticalVelocity = 0; // Reset vertical velocity
-          
-              // Smooth transition back to default scale
-              gsap.to(player.scale, {
-                x: 1,
-                y: 1,
-                duration: 0.2,
-                ease: "elastic.out(1, 0.3)"
-              });
-            }
-          }
-          
-
-          // Dash forward if the dash key (Q) is pressed
-          if (isDashing) {
-            const currentTime = Date.now();
-            // Dash only if enough time has passed
-            if (currentTime - lastDashTime >= dashCooldown) {
-              lastDashTime = currentTime; // Update dash time
-              const dashOffset = dashDistance; // Dash forward by 3 blocks
-              player.position.x += dashOffset * Math.cos(yaw);
-              player.position.z -= dashOffset * Math.sin(yaw);
-            }
-            isDashing = false;//reset state
-          }
-          
-        }
-
-        
-
-        
-        // Animation loop
-        function animate() {
-          //console.log(`X: ${player.position.x}\nZ:${player.position.z}`);
-          requestAnimationFrame(animate); // Recursive call for animation loop
-
-          handleMovement(); // Update player’s position
-          checkCollision();
-          updateCamera(); // Update camera to always look at the player
-
-          renderer.render(scene, camera); // Render the scene
-        }
-
-        animate(); // Start animation loop after loading the player
-
-        
-      } catch (error) {
-        console.error('Error loading player:', error);
-        setLoading(false); // Stop loading indicator on error
-      }
-    }
-
-
-    loadPlayer(); // Start loading the player model only once
-    let roadx = [];
-    for (let index = -((platformWidth/2.5)); index < ((platformWidth/2.5)); index+=50) {
-      roadx.push(index);
-    }
-
-
-    //Loading building and with their corresponding position
-    roadx.forEach((value) => {
-      loadRoad(value, 0);
-      loadBuilding('tunnel.glb',value, -205, groundLevel+8, 4, 4, 4);
-      loadBuilding('tunnel.glb',value, 205, groundLevel+8, 4, 4, 4);
-    });
-    
-
-    let buildingZ = [];
-    for(let i = -160; i <= 160; i+=80){
-      buildingZ.push(i);
-    }
-
-
-    buildingZ.forEach((z)=>{
-      //async function loadBuilding(buildingPath, x = 0, z = 0, y = 0, sx = 0.5, sy = 0.5, sz = 0.5, rotation = Math.PI)
-      loadBuilding('asia_building.glb',-300, z, groundLevel-0.8);
-      loadBuilding('asia_building.glb',300, z, groundLevel-0.8);
-      loadBuilding('asia_building.glb',z, -450, groundLevel-4, 1, 1, 1, 2* Math.PI);
-      loadBuilding('asia_building.glb',z, 450, groundLevel-0.8);
-    });
-
-
-    setInterval(() => {
-      roadx.forEach((value) => {
-        // Randomly decide if a car spawns in a particular lane, avoiding intersections
-        if (Math.random() > 0.5) {
-          const spawnPosition1 = value - 10;
-          if (!activeCars.has(spawnPosition1)) {
-            spawnCar(spawnPosition1, -200, 4, 4, 4, 2 * Math.PI);
-            activeCars.add(spawnPosition1); // Mark position as occupied
-            setTimeout(() => activeCars.delete(spawnPosition1)
-            , 1500); // Free position after car is gone
-            
-          }
-        }
-
-        if (Math.random() > 0.5) {
-          const spawnPosition2 = value + 10;
-          if (!activeCars.has(spawnPosition2)) {
-            spawnCar(spawnPosition2, 200, 4, 4, 4, Math.PI);
-            activeCars.add(spawnPosition2); // Mark position as occupied
-            setTimeout(() => 
-              activeCars.delete(spawnPosition2), 1500); // Free position after car is gone
-          }
-        }
-      });
-    }, Math.floor((Math.random() * 800) + 500));
-
-    
-
-    // Keyboard controls
-    function handleKeyDown(event) {
-      keysPressed[event.key] = true;
-      if (event.key === ' ' && !isJumping) {
-        isJumping = true;
-        verticalVelocity = 0.2; // Initial jump velocity
-      }
-      if (event.key === 'q' && !isDashing) {
-        isDashing = true; // Activate dash
-      }
-    }
-
-    function handleKeyUp(event) {
-      keysPressed[event.key] = false;
-    }
-
-    // Mouse control (to look around using mouse movement)
-    function onMouseMove(event) {
-      if (document.pointerLockElement === renderer.domElement) {
-        yaw -= event.movementX * sensitivity; // Horizontal rotation (yaw)
-        pitch -= event.movementY * sensitivity; // Vertical rotation (pitch)
-
-        // Limit vertical rotation (pitch) to a max of 90 degrees up and down
-        pitch = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, pitch));
-      }
-    }
-
-    // Pointer lock for mouse control
-    function onClick() {
-      renderer.domElement.requestPointerLock();
-    }
-
-
-
-    window.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('keyup', handleKeyUp);
-    window.addEventListener('mousemove', onMouseMove);
-    renderer.domElement.addEventListener('click', onClick);
-
-
-
-    return () => {
-      if (mountRef.current) {
-        mountRef.current.removeChild(renderer.domElement);
-      }
-      window.removeEventListener('resize', handleResize);
-      window.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('keyup', handleKeyUp);
-      window.removeEventListener('mousemove', onMouseMove);
-      renderer.domElement.removeEventListener('click', onClick);
-    
-      if (renderer) {
-        renderer.dispose();
-      }
-    };    
-  }, []); // The empty dependency array ensures that this effect runs only once
-
-  return (
-    <div>
-      {showHit && <HitPause onContinue={handleContinue} onQuit={handleQuit} />}
-      {showFinish && (
-        <GameFinish 
-          onContinue={() => {
-            setShowFinish(false);
-            setShowScoreBoard(true);
-          }} 
-        />
+      {reward && !hud.hit && !dialog && (
+        <div key={hud.notice} className="pickup pixel" role="status" style={{ color: reward.color }}>
+          <Icon name={reward.icon} />
+          {reward.label}
+          {hud.notice === 'dashCooldown' && ` ${hud.delay.toFixed(1)}s`}
+        </div>
       )}
-      {showIntro && (
-        <GameIntro 
-          onContinue={() => {
-            setShowIntro(false);
-            setShowScoreBoard(true);
-          }} 
-        />
+      {hud.hit && (
+        <div className="impact" role="status">
+          -1 <Icon name="heart" />
+        </div>
       )}
-      {showScoreBoard && <Scoreboard score={score} hit={hit} speed={Math.round(carSpeed*100)} />}
-      <div ref={mountRef} />
-      {loading && <div className="loading-indicator">Loading... {loadingProgress.toFixed(2)}%</div>}
-    </div>
-  );
-};
-
-export default Scene;
+      {!dialog && (
+        <>
+          <Tools muted={muted} toggle={toggle} pause={stop}>
+            {options.showFps && (
+              <span className="pixel fps">
+                <b>{fps ?? '–'}</b> FPS
+              </span>
+            )}
+          </Tools>
+          <div className="pad" onContextMenu={(e) => e.preventDefault()}>
+            {['up', 'left', 'down', 'right'].map((d) => control(d, <Icon name="up" />))}
+          </div>
+          <div className="hints pixel">
+            <span>
+              <kbd>WASD</kbd> / Arrows
+            </span>
+            <span>
+              <kbd>Space</kbd> Jump / Hold to fly {flightMeter}
+            </span>
+            <span>
+              <kbd>Q</kbd> Dash <strong className={hud.dashes ? 'charges' : 'empty'}>{dashCount}</strong>
+              {cooling && ' ' + hud.delay.toFixed(1) + 's'}
+            </span>
+            <span>
+              <kbd>Esc</kbd> Pause
+            </span>
+          </div>
+          <div className="actions" onContextMenu={(e) => e.preventDefault()}>
+            {control(
+              'dash',
+              <>
+                {cooling ? hud.delay.toFixed(1) : <Icon name="dash" />}
+                <span>{dashCount}</span>
+              </>,
+            )}
+            {control('jump', <>{hud.flying ? 'Fly' : 'Jump'}{flightMeter}</>)}
+          </div>
+        </>
+      )}
+      {dialog && (
+        <div className="shade">
+          <section className="dialog pixel" role="dialog" aria-modal="true" aria-label={dialog[0]}>
+            <h2>{dialog[0]}</h2>
+            <p>
+              {hud.score} {hud.score === 1 ? 'crossing' : 'crossings'} complete
+            </p>
+            <button autoFocus className="pixel primary" onClick={resume}>
+              {dialog[1]}
+            </button>
+            {hud.state === 'paused' && (
+              <button className="pixel" onClick={openSettings}>
+                <Icon name="settings" /> Settings
+              </button>
+            )}
+            <button className="pixel" onClick={() => quit(hud.environment)}>
+              Main menu
+            </button>
+          </section>
+        </div>
+      )}
+    </>
+  )
+}
+Scene.propTypes = {
+  world: PropTypes.object.isRequired,
+  options: PropTypes.object.isRequired,
+  lastEnvironment: PropTypes.string,
+  quit: PropTypes.func,
+  music: PropTypes.object,
+  ambience: PropTypes.object.isRequired,
+  effectsVolume: PropTypes.number.isRequired,
+  openSettings: PropTypes.func.isRequired,
+  muted: PropTypes.bool,
+  toggle: PropTypes.func,
+  onRecord: PropTypes.func,
+}

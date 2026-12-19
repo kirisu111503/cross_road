@@ -1,99 +1,77 @@
-/* Homepage Container */
-.homepage-container {
-    display: flex;
-    justify-content: center;  /* Centers horizontally */
-    align-items: center;      /* Centers vertically */
-    height: 100vh;            /* Full viewport height */
-    background-color: #a8d8f0; /* Light blue background to fit the slime blue palette */
-    position: relative;
-    overflow: hidden;
+.logo,
+.menu {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
 }
-
-/* Slime Background */
-.slime-background {
-    position: relative;  /* Ensures full coverage of the container */
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background-color: #a8d8f0;
-    background-size: cover;
-    background-position: center;
+.logo {
+  top: 7.5%;
+  width: min(78dvh, 94vw);
 }
-
-/* Play Button Container */
-.play-button-container {
-    position: absolute;
-    top: 50%; /* Vertically center the container */
-    left: 50%; /* Horizontally center the container */
-    transform: translate(-50%, -50%); /* Adjust for exact centering */
-    z-index: 10; /* Ensures visibility over the background */
-    display: flex;
-    flex-direction: column; /* Arrange the child elements (like buttons) vertically */
-    align-items: center; /* Center align the child elements horizontally */
+.logo canvas {
+  width: 100%;
+  height: auto;
 }
-
-
-/* Play Button */
-.play-button {
-    font-family: 'Press Start 2P', cursive; /* Retro pixelated font */
-    background-color: #5d9bff; /* Slime blue color */
-    color: white;
-    border: 3px solid #3b6f91; /* Slightly darker border */
-    padding: 20px 40px;
-    margin-bottom: 10px;
-    font-size: 24px;
-    text-transform: uppercase;
-    cursor: pointer;
-    box-shadow: 0 0 20px rgba(0, 0, 0, 0.5); /* Pixelated glow effect */
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-    display: inline-block;
-    text-align: center;
+.game .world {
+  image-rendering: auto;
 }
-
-.play-button:hover {
-    transform: scale(1.1); /* Slight hover zoom effect */
-    box-shadow: 0 0 30px rgba(93, 155, 255, 0.8); /* Enhanced glow on hover */
+.menu {
+  top: 69%;
+  width: clamp(220px, 39dvh, 460px);
+  display: grid;
+  gap: 2.3dvh;
 }
-
-.play-button:focus {
-    outline: none;
+.menu .primary {
+  height: 10dvh;
+  font-size: clamp(18px, 3.55dvh, 44px);
 }
-
-/* Pixelated Text */
-@font-face {
-    font-family: 'Press Start 2P';
-    src: url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+.menu .secondary {
+  height: 7.7dvh;
+  font-size: clamp(11px, 1.72dvh, 22px);
 }
-
-/* Slime Title */
-.slime-title {
-    font-family: 'Press Start 2P', cursive; /* Retro pixel font */
-    font-size: 48px; /* Large text */
-    color: #5d9bff; /* Slime blue */
-    text-shadow: 
-        0 0 4px rgba(93, 155, 255, 0.7), 
-        0 0 8px rgba(93, 155, 255, 0.5), 
-        0 0 12px rgba(79, 129, 199, 0.4), 
-        0 0 16px rgba(59, 111, 145, 0.3); /* Reduced brightness */
-    animation: glow 2s ease-in-out infinite;
-    margin-bottom: 100px; /* Spacing for the play button */
+.offline-status {
+  justify-self: center;
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 0.35em;
+  padding: 0.35em;
+  font-size: min(2.5vw, 1.5dvh, 14px);
+  text-shadow: 0 2px 0 var(--ink), 0 0 4px var(--ink);
 }
-
-/* Glowing Animation */
-@keyframes glow {
-    0%, 100% {
-        text-shadow: 
-            0 0 4px rgba(93, 155, 255, 0.7), 
-            0 0 8px rgba(93, 155, 255, 0.5), 
-            0 0 12px rgba(79, 129, 199, 0.4), 
-            0 0 16px rgba(59, 111, 145, 0.3);
-    }
-    50% {
-        text-shadow: 
-            0 0 6px rgba(93, 155, 255, 0.8), 
-            0 0 12px rgba(168, 216, 240, 0.6), 
-            0 0 18px rgba(93, 155, 255, 0.5), 
-            0 0 22px rgba(79, 129, 199, 0.4);
-    }
+.secondary svg {
+  font-size: 1.4em;
+}
+@media (max-aspect-ratio: 6/5) {
+  .logo {
+    top: 12%;
+    width: min(68dvh, 94vw);
+  }
+  .menu {
+    width: min(72vw, 40dvh);
+  }
+  .menu .primary {
+    font-size: min(6vw, 3.5dvh);
+  }
+  .menu .secondary {
+    font-size: min(3.4vw, 1.7dvh);
+  }
+}
+@media (max-aspect-ratio: 3/5) {
+  .logo {
+    top: 17%;
+  }
+}
+@media (max-height: 480px) {
+  .menu {
+    width: min(47dvh, 65vw);
+    gap: 2.4dvh;
+  }
+  .menu .primary {
+    height: 12dvh;
+    font-size: 4dvh;
+  }
+  .menu .secondary {
+    height: 10dvh;
+    font-size: 2.3dvh;
+  }
 }

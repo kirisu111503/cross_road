@@ -1,87 +1,96 @@
-import React from 'react';
-import { useNavigate } from 'react-router-dom'; // Import useNavigate from React Router
-import './AboutGame.css';
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Icon } from './Controls'
+import { powers } from '../powers'
+import './AboutGame.css'
 
-const GamePage = () => {
-  const navigate = useNavigate(); // Initialize useNavigate hook
+const team = [
+  ['Christian Isiderio', 'Game director & developer', 'me', 'christ111503'],
+  ['Lance Desoloc', 'Developer', 'desoloc', 'maikeru.raansu'],
+  ['Samantha Bulac', 'Artist', 'bulac', 'samantha.bulac'],
+]
 
-  // Function to navigate back to Homepage
-  const handleBackClick = () => {
-    navigate('/'); // Navigate back to the homepage
-  };
-
+export default function AboutGame() {
+  const [credits, setCredits] = useState(false)
   return (
-    <div className="game-page">
-      <div className="slime-background">
-        <div className="content-container">
-          <button onClick={handleBackClick} className="back-button">Back to Homepage</button> {/* Back button */}
-
-          <h1 className="title">Slime on Road</h1>
-          
-          <section className="section">
-            <h2>Mechanics</h2>
-            <div className="mechanics-grid">
-              <div className="mechanic-card">
-                <div className="slime-icon move"></div>
-                <h3>Movement Controls</h3>
-                <p>Use the arrow keys or WASD to move Rimuru across the road safely, avoiding vehicles.</p>
-              </div>
-              <div className="mechanic-card">
-                <div className="slime-icon teleport"></div>
-                <h3>Teleport Mechanic</h3>
-                <p>Press Q to teleport forward three tiles and escape tricky situations in a flash. This skills has a coldown of 3s</p>
-              </div>
-              <div className="mechanic-card">
-                <div className="slime-icon hazards"></div>
-                <h3>Hazards</h3>
-                <p>Cars, Trucks, and Vans will block your way. The faster you go, the more hazardous the traffic becomes!</p>
-              </div>
-              <div className="mechanic-card">
-                <div className="slime-icon score"></div>
-                <h3>Scoring System</h3>
-                <p>Each successful crossing all roads awards you 1 point, vehicles speed also increase by 5. Avoid collisions to keep going!</p>
-              </div>
-            </div>
-          </section>
-
-          <section className="section">
-            <h2>Story</h2>
-            <div className="story-container">
-              <p>In the heart of a bustling modern city, a quirky slime named <strong>Rimuru</strong> finds itself stranded on the wrong side of a chaotic road. Rimuru must cross this hazardous street filled with speeding cars, trucks, and vans. Can it make it to the peaceful meadows beyond?</p>
-              <p>Guide Rimuru through the dangerous urban landscape, using its slime agility to dodge, jump, and teleport. Every move is a test of skill, and the further you go, the more intense the traffic becomes. It's a race against time and hazard to find safety on the other side!</p>
-            </div>
-          </section>
-
-          <section className="section">
-            <h2>Development Team</h2>
-            <div className="team-grid">
-              <div className="team-member">
-                <div className="member-avatar avatar1"></div>
-                <h3>Christian Isiderio</h3>
-                <p>Game Director/Developer</p>
-                <a href="https://web.facebook.com/christ111503" target="_blank">Facebook</a>
-              </div>
-
-              <div className="team-member">
-                <div className="member-avatar avatar2"></div>
-                <h3>Lance Desoloc</h3>
-                <p>Developer</p>
-                <a href="https://web.facebook.com/maikeru.raansu" target="_blank">Facebook</a>
-              </div>
-
-              <div className="team-member">
-                <div className="member-avatar avatar3"></div>
-                <h3>Samantha Bulac</h3>
-                <p>Artist</p>
-                <a href="https://web.facebook.com/samantha.bulac" target="_blank">Facebook</a>
-              </div>
-
-            </div>
-          </section>
-        </div>
-      </div>
+    <div className="guide">
+      <section className="pixel manual">
+        <h1>{credits ? 'Credits' : 'How to play'}</h1>
+        {credits ? (
+          <>
+            <p>
+              Lost in the city, Rimuru is trying to find a way back to the meadow. Every street brings a
+              faster wave of traffic.
+            </p>
+            <ul className="team">
+              {team.map(([name, role, image, profile]) => (
+                <li key={name}>
+                  <img src={'/' + image + '.jpg'} alt="" />
+                  <div>
+                    <a target="_blank" rel="noreferrer" href={'https://web.facebook.com/' + profile}>
+                      {name}
+                    </a>
+                    <p>{role}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <>
+            <p>
+              Cross eight roads to reach the checkered line. Each level takes you to the city, countryside or
+              forest. Rest on the sidewalks or grass between roads.
+            </p>
+            <dl>
+              <dt>WASD / Arrows</dt>
+              <dd>Hold to move freely. Combine directions to steer diagonally. Drag to check traffic.</dd>
+              <dt>Space</dt>
+              <dd>
+                Tap to jump two lanes. Hold Space or Jump to fly forward for up to three seconds.
+                Steer sideways and release to land. Unused flight time carries over.
+              </dd>
+              <dt>
+                Q <Icon name="dash" />
+              </dt>
+              <dd>
+                Dash forward three lanes. You start with five charges. Wait three seconds between dashes.
+              </dd>
+              <dt>Esc / P</dt>
+              <dd>Pause or resume.</dd>
+            </dl>
+            <p>
+              On touchscreens, use the arrows, Jump and the lightning button. You start with five hearts.
+              After a hit, you respawn with three seconds of immunity.
+            </p>
+            <h2>Power bubbles</h2>
+            <p>Wait for a gap in traffic, then steer through a bubble to collect it.</p>
+            <ul className="power-guide">
+              {Object.entries({
+                life: 'Restore one heart, up to five.',
+                armor: 'Block one car hit within ten seconds.',
+                immunity: 'Pass through cars for three seconds.',
+                dash: 'Restore one dash, up to five. Charges carry across levels.',
+                flight: 'Fly Boost refills your flight time to three seconds. Only this bubble restores it.',
+                slow: 'Slow traffic by 30% for five seconds.',
+              }).map(([type, description]) => (
+                <li key={type}>
+                  <span style={{ color: powers[type].color }}>
+                    <Icon name={powers[type].icon} />
+                  </span>
+                  {description}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <Link className="pixel primary" to="/">
+          Main menu
+        </Link>
+        <button className="credits" onClick={() => setCredits(!credits)}>
+          {credits ? 'How to play' : 'Credits'}
+        </button>
+      </section>
     </div>
-  );
-};
-
-export default GamePage;
+  )
+}

@@ -1,0 +1,314 @@
+.settings:not([open]),
+.offline-confirm:not([open]) {
+  display: none;
+}
+.settings::backdrop,
+.offline-confirm::backdrop {
+  background: #101932bd;
+}
+.settings {
+  width: min(470px, 94vw);
+  max-height: 94dvh;
+  padding: clamp(15px, 4vmin, 30px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+  align-content: start;
+  gap: clamp(12px, 2.2dvh, 18px);
+  font-size: clamp(10px, 2.7vw, 14px);
+  color: white;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+.settings h2 {
+  color: var(--gold);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65em;
+  font-size: 1.35em;
+  line-height: 1.5;
+  text-shadow: 0 3px var(--ink);
+}
+.settings p {
+  font-size: 0.8em;
+  line-height: 1.6;
+  color: var(--gold);
+}
+.sound-panel,
+.offline-panel,
+.graphics-panel {
+  display: grid;
+  gap: clamp(10px, 1.9dvh, 16px);
+}
+.settings-sections,
+.quality-options {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 8px;
+}
+.settings-sections button,
+.quality-options button {
+  padding-inline: 0;
+  font-size: 0.9em;
+  min-height: 44px;
+}
+.settings-sections svg {
+  font-size: 1.35em;
+}
+.settings-sections button {
+  font-size: 0.8em;
+  gap: 0.45em;
+}
+@media (max-width: 459px) {
+  .settings-sections svg {
+    display: none;
+  }
+}
+.settings-sections [aria-pressed='true'],
+.quality-options [aria-pressed='true'] {
+  --bg: #7ae8f4;
+  --top: #bbffff;
+  --bottom: #36a9d2;
+  color: var(--ink);
+}
+.offline-panel h3,
+.graphics-panel h3 {
+  margin: 0.3em 0 0;
+  font-size: 0.95em;
+  text-align: center;
+}
+.offline-panel p {
+  text-transform: none;
+}
+.offline-panel p:not([role]) {
+  color: #d2e5ff;
+}
+.offline-panel button {
+  min-height: 44px;
+}
+.offline-panel button:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+.offline-confirm {
+  display: grid;
+  width: min(420px, 90vw);
+  padding: clamp(16px, 4vmin, 26px);
+  gap: 1.2em;
+  color: white;
+}
+.offline-confirm strong {
+  color: var(--gold);
+  white-space: nowrap;
+  font-weight: normal;
+}
+.offline-confirm-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  font-size: 0.9em;
+}
+.settings-buttons button:only-child {
+  grid-column: 1 / -1;
+}
+.fps-options {
+  grid-template-columns: 1fr 1fr 1fr 2fr;
+  margin-bottom: 0.4em;
+}
+.graphics-panel {
+  gap: clamp(9px, 1.55dvh, 14px);
+}
+.graphics-panel p {
+  color: #d2e5ff;
+  font-size: 0.76em;
+  text-transform: none;
+}
+.setting-switch {
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+  background: var(--ink);
+  border-radius: 5px;
+  height: 44px;
+  padding-inline: 1em;
+  text-transform: uppercase;
+  font-size: 0.9em;
+}
+.setting-switch svg {
+  font-size: 1.5em;
+}
+.setting-switch span {
+  margin-left: auto;
+  color: #78efef;
+}
+.setting-switch[aria-pressed='true'] span {
+  color: var(--gold);
+}
+.channel {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 5px 12px;
+  font-size: 0.92em;
+}
+.channel label {
+  grid-column: 1 / 3;
+}
+.channel span {
+  color: #86ffff;
+}
+.listen {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: #86ffff;
+}
+.listen:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.channel input {
+  grid-column: 2 / 4;
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  margin: 0;
+  cursor: pointer;
+  background: linear-gradient(to right, var(--gold) var(--level), var(--ink) var(--level)) center / 100% 10px
+    no-repeat;
+  touch-action: none;
+}
+.channel input:focus-visible {
+  outline: 3px solid white;
+}
+.channel input::-webkit-slider-thumb {
+  appearance: none;
+  width: 21px;
+  height: 28px;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 4px;
+  box-shadow: inset 0 -5px #b8d6ed;
+}
+.channel input::-moz-range-thumb {
+  width: 15px;
+  height: 22px;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 4px;
+  box-shadow: inset 0 -5px #b8d6ed;
+}
+.settings-buttons {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 10px;
+}
+.settings-buttons button {
+  height: 48px;
+  padding-inline: 0;
+  font-size: 0.9em;
+}
+@media (max-height: 710px) {
+  .settings {
+    gap: 10px;
+    padding: 16px 18px 20px;
+  }
+  .graphics-panel {
+    gap: 8px;
+  }
+}
+@media (max-height: 635px) and (min-width: 420px) {
+  .settings {
+    gap: 7px;
+    padding: 12px 16px 16px;
+    font-size: 11px;
+  }
+  .channel {
+    grid-template-columns: auto 16em 1fr 4em;
+    gap: 8px;
+  }
+  .channel label {
+    grid-column: 2;
+  }
+  .channel span {
+    grid-column: 4;
+    text-align: right;
+  }
+  .channel input {
+    grid-area: 1 / 3;
+  }
+  .listen {
+    grid-area: 1 / 1;
+    width: 34px;
+    height: 34px;
+  }
+  .setting-switch,
+  .settings-sections button,
+  .quality-options button,
+  .settings-buttons button {
+    min-height: 0;
+    height: 38px;
+  }
+  .sound-panel,
+  .offline-panel,
+  .graphics-panel {
+    gap: 6px;
+  }
+}
+@media (max-width: 419px) and (max-height: 610px) {
+  .graphics-panel .setting-switch,
+  .graphics-panel .quality-options button {
+    min-height: 0;
+    height: 38px;
+  }
+  .settings {
+    padding: 12px 14px 16px;
+    gap: 8px;
+  }
+}
+@media (max-height: 515px) and (min-width: 550px) {
+  .settings {
+    width: min(94vw, 660px);
+    grid-template-columns: 1fr 2.1fr;
+    gap: 14px;
+    padding: 12px 16px 16px;
+  }
+  .settings-sections,
+  .settings-buttons {
+    grid-column: 1;
+    grid-auto-flow: row;
+    grid-template-columns: 1fr;
+  }
+  .sound-panel,
+  .graphics-panel {
+    grid-area: 1 / 2 / 4 / 3;
+    align-content: center;
+  }
+  .settings h2 {
+    font-size: 1.2em;
+  }
+  .settings > p {
+    grid-column: 1/-1;
+  }
+  .graphics-panel h3 {
+    margin: 0;
+  }
+  .graphics-panel p {
+    font-size: 0.72em;
+    line-height: 1.35;
+  }
+}
+@media (max-height: 370px) and (min-width: 550px) {
+  .graphics-panel p {
+    display: none;
+  }
+  .graphics-panel .setting-switch {
+    height: 36px;
+  }
+  .fps-options {
+    margin-bottom: 0;
+  }
+}
