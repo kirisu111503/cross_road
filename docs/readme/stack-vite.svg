@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="138" height="40" viewBox="0 0 138 40" role="img" aria-label="Vite 6">
+  <rect x=".5" y=".5" width="137" height="39" rx="7" fill="#111c34" stroke="#354667"/>
+  <g transform="translate(20 20)">
+    <path d="M-13-9 0-6 13-9 0 13Z" fill="#a576ff"/>
+    <path d="M-13-9 0-6 0 13Z" fill="#6ecfff"/>
+    <path d="M-3-12 6-14 2-4 7-5-3 10 0 0-5 1Z" fill="#ffda31"/>
+  </g>
+  <path d="M40 8V32" stroke="#354667"/>
+  <text x="89" y="25" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="13" fill="#bda5ff">Vite 6</text>
+</svg>

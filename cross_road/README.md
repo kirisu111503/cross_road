@@ -1,72 +1,148 @@
 # Slime on Road developer guide
 
-The game runs in the browser with React 18, Three.js and Vite. See the [player guide](../README.md) for controls, scoring, power bubbles and offline play.
+![React 18](../docs/readme/stack-react.svg)
+![Three.js r171](../docs/readme/stack-three.svg)
+![Vite 6](../docs/readme/stack-vite.svg)
+![Node.js 24](../docs/readme/stack-node.svg)
 
-## Start the development server
+Slime on Road runs entirely in the browser. React handles menus and input, a JavaScript simulation advances the game at **120 Hz**, and Three.js draws the world. Vite builds a static site with an optional offline copy.
 
-Run all commands in this guide from the `cross_road/` application directory, alongside [package.json](package.json). Use a browser with WebGL 2. The project has been tested with Node.js 24 and npm.
+[Quick start](#quick-start) · [Tech stack](#tech-stack) · [Architecture](#architecture) · [Tests](#tests) · [Storage](#loading-and-storage) · [Offline testing](#test-offline-play) · [Deployment](#deployment) · [Player guide](../README.md)
+
+## Quick start
+
+Use **Node.js 24**, **npm 11** and a browser with **WebGL 2**. From the repository root, enter the application directory and start Vite.
 
 ```sh
+cd cross_road
 npm ci --include=optional
 npm run dev
 ```
 
-Open the local address printed by Vite. The main menu lives at `/`. The in-game guide and credits share `/about-game`.
+Open the URL Vite prints. The menu and game share `/`. The guide and credits use `/about-game`. Run the remaining commands from this directory, next to [package.json](package.json).
 
-**Windows and WSL** use different native Rollup and esbuild packages. If you develop in Ubuntu on a Windows drive, run both commands in Ubuntu. When switching operating systems or troubleshooting a missing native module, stop Vite and run `npm ci --include=optional` in the target environment. Keep the lockfile. Vite uses polling on Windows drives mounted in WSL.
+<details>
+<summary><strong>Switching between Windows and WSL</strong></summary>
 
-## Check a change
+Stop Vite and run `npm ci --include=optional` in the environment where you’ll run the game. Rollup and esbuild need platform-specific binaries. Keep the lockfile. Vite automatically polls for changes on Windows drives mounted in WSL.
 
-| Command | Purpose |
+</details>
+
+## Tech stack
+
+Package versions below come from [package-lock.json](package-lock.json). Tests and builds passed with Node.js 24.18.0 and npm 11.16.0.
+
+| Layer | Tools | Role in the game |
+| --- | --- | --- |
+| UI | JavaScript, JSX, React and React DOM 18.3.1 | Menus, settings, HUD and touch input |
+| Routes | React Router DOM 7.1.1 | Browser history and the nested guide route |
+| 3D | Three.js 0.171.0, WebGL 2 | Load GLB models and draw traffic, scenery and effects |
+| 2D | Canvas 2D, SVG, CSS, Press Start 2P 5.3.1 | Draw the logo, loading art, icons and pixel text |
+| Audio | Web Audio API, HTML audio | Generate ambience and play music and effects |
+| Data | Web Storage, Service Worker API, Cache Storage | Save scores, settings and offline files |
+| Build | Vite 6.0.6, React plugin 4.3.4 | Serve the app, split bundles and build the worker |
+| Tests | Node.js test runner, ESLint 9.15.0 | Test game logic and lint JS and JSX |
+
+## Architecture
+
+[main.jsx](src/main.jsx) mounts React. [App.jsx](src/App.jsx) defines the routes. [HomePage.jsx](src/objects/HomePage.jsx) loads the world once, draws the first frame and passes the same world to [Scene.jsx](src/Scene.jsx) when the player starts a run.
+
+```text
+Keyboard / touch
+  │
+  ▼
+Scene.jsx
+  ├─ game.js ─┬─ powers.js
+  │           └─ weather.js
+  ├─ React HUD
+  ├─ world.js ── WebGL 2
+  └─ ambience.js
+```
+
+**Simulation and rendering have separate clocks.** On each animation frame, `Scene.jsx` accumulates elapsed time and calls `step()` in increments of 1/120 second. [frameTiming.js](src/frameTiming.js) can skip draws to meet the FPS limit. Keep movement, cooldowns and collision checks in the simulation so they behave consistently at every frame rate. Pausing freezes simulation timers.
+
+### Where to make a change
+
+| Task | Start here |
 | --- | --- |
-| `npm test` | Run the Node test suite for gameplay, pickups, weather, audio, frame timing, settings and download progress. |
-| `npm run lint` | Check JavaScript and JSX with ESLint. |
-| `npm run build` | Generate the production site in `dist/`, including the service worker. |
-| `npm run preview` | Serve the production build locally. |
+| Change movement, traffic, collisions or respawns | [game.js](src/game.js) owns the rules. [Scene.jsx](src/Scene.jsx) translates keyboard and touch input. |
+| Tune pickup odds or effects | [powers.js](src/powers.js) defines placement, limits and notices. [powerBubbles.js](src/powerBubbles.js) draws bubbles, markers and collection effects. |
+| Add scenery or change lighting | [world.js](src/world.js) owns the renderer. [environments.js](src/environments.js) builds the maps. [atmosphere.js](src/atmosphere.js) draws weather effects. |
+| Adjust weather or audio | [weather.js](src/weather.js) schedules the forecast. [ambience.js](src/ambience.js) mixes traffic, wildlife, wind and rain. [volumes.js](src/volumes.js) sets channel levels. |
+| Change the interface | [Controls.jsx](src/objects/Controls.jsx) contains the icons and toolbar. [Settings.jsx](src/objects/Settings.jsx) edits options defined in [preferences.js](src/preferences.js). |
+| Replace startup assets | Keep [gameAssets.js](src/gameAssets.js) in the order [world.js](src/world.js) expects. Place models and textures in [public/](public/). Restart Vite after changing file sizes. |
 
-The [test suite](src/game.test.js) uses seeded random values to check course layouts and pickup rates. It simulates 10,000 levels to check that every level has a pickup and that observed frequencies stay close to the configured chances.
+<details>
+<summary><strong>Runtime defaults and timing</strong></summary>
+
+- **Graphics** starts on High with shadows and weather enabled, no gameplay FPS cap and the FPS counter hidden. The menu caps rendering at 30 FPS. Lower presets reduce 3D resolution, view distance and particle counts while keeping the interface sharp.
+- **Audio** starts at 35% music, 70% ambience and 60% effects. Winner sounds are off.
+- **Weather** starts at a random time of day. A full cycle takes 90 seconds. Clear skies, rain and fog rotate every 16–26 seconds with four-second transitions. The forecast has its own random sequence so it cannot alter traffic layouts.
+
+</details>
+
+## Tests
+
+Run these checks before submitting a change.
+
+```sh
+npm test
+npm run lint
+npm run build
+```
+
+The [test suite](src/game.test.js) uses `node:test` and `node:assert/strict`. It covers gameplay, weather, audio, preferences, frame pacing and loading progress.
+
+To isolate the pickup distribution test, run `node --test --test-name-pattern="every level has pickups" src/game.test.js`.
+
+This test generates 10,000 levels. Each must contain at least one pickup, and the measured frequency for each type must be within two percentage points of its expected rate. Dash and Slow Traffic share a roll to guarantee coverage. Life and Immunity roll independently at 10% each.
+
+## Loading and storage
+
+Both downloads use [LoadingScreen.jsx](src/objects/LoadingScreen.jsx) and [locally drawn artwork](src/art/loading.js). Progress uses file bytes, including bytes read from cache. Compression and browser storage overhead can change the actual network transfer and disk usage.
+
+### Startup
+
+[Vite](vite.config.js) measures the ten models and sky texture listed in [gameAssets.js](src/gameAssets.js). The loader tracks bytes as they arrive and counts files after decoding. The menu enables **Play** after the first 3D frame.
+
+### Offline installation
+
+The `offline-game` plugin in [vite.config.js](vite.config.js) inventories the production files, injects a storage estimate into the HTML and generates `dist/sw.js` with a versioned file list. [offline-worker.js](src/offline-worker.js) reports progress, caches responses and writes `/index.html` last as the completion marker. It also handles MP3 byte ranges for audio seeking.
+
+### Removal and saved preferences
+
+[useOfflineGame.js](src/useOfflineGame.js) estimates the saved size, unregisters the worker and deletes caches with the `slime-on-road-` prefix. Offline status comes from the registration and cache contents. Removing the copy preserves these `localStorage` entries.
+
+| Key | Value |
+| --- | --- |
+| `slime.best` | Best score |
+| `slime.options` | Graphics settings and winner sound preference |
+| `slime.volumes` | Music, ambience and effects levels |
+| `slime.muted` | Master mute switch |
+
+Clearing site data can remove both the offline files and these preferences.
 
 ## Test offline play
 
-Use a production build. Development mode leaves service worker installation disabled.
+Use a production preview on localhost. The development server disables service worker installation.
 
 ```sh
 npm run build
 npm run preview
 ```
 
-1. Open the printed localhost URL in a fresh browser profile. Confirm that the startup screen reaches **Play** without installing an offline copy.
-2. Open **Settings → Offline**, select **Offline mode** and choose **Cancel**. Check that the switch stays off.
-3. Repeat and choose **Turn on**. Check the percentage, MB received and saved file count. Choose **Hide** and keep the tab open until **Ready offline** appears.
-4. Close the game tab and stop the preview server. Reopen the same URL in the same browser. Verify that the game starts, music plays, and the guide and credits load.
-5. Turn offline mode off. Check the estimated space to be freed, cancel once, then confirm removal. Verify that the offline files are gone and that the best score and preferences remain.
+1. **First visit.** Open the printed URL in a fresh browser profile. Check that **Play** appears and no game worker registers.
+2. **Cancel.** Open **Settings → Offline**, select **Offline mode** and check the storage estimate. Choose **Cancel** and confirm the switch stays off.
+3. **Install.** Choose **Turn on**. Check the percentage, downloaded and total MB, and saved file count. Choose **Hide** and keep the tab open until **Ready offline** appears.
+4. **Reopen offline.** Close the game tab and stop the preview server. Reopen the same URL in the same browser. Verify gameplay, music, the guide and credits.
+5. **Remove.** Switch offline mode off. Check the space estimate and connection warning. Cancel once, then confirm removal. Verify that the game worker and caches are gone and that the score and preferences remain.
 
-To exercise failure recovery, interrupt a file transfer during installation. The game should remove the partial download and let the player try again after reconnecting.
+To test recovery, restart the preview and interrupt a file transfer during installation. The worker should discard the partial cache and allow a retry after reconnecting.
 
-## Loading and storage
+## Deployment
 
-The two loading screens share [LoadingScreen.jsx](src/objects/LoadingScreen.jsx) and locally drawn [pixel art](src/art/loading.js). Both use file sizes from the build. The MB figures reflect the original file data, including bytes read from cache. Network compression and browser storage overhead can change the actual transfer and disk usage.
+Publish the contents of `dist/` at the **site root over HTTPS**. Asset URLs and the worker scope start at `/`.
 
-- **Startup** uses [gameAssets.js](src/gameAssets.js) to list the required models and sky texture. [world.js](src/world.js) reports bytes as they arrive and counts a file as ready after decoding. The menu enables Play after the first frame renders. Keep the file list in the order expected by the scene loader when replacing assets.
-- **Offline installation** uses [vite.config.js](vite.config.js) to inventory the built files, calculate their total size and generate a versioned `sw.js`. [offline-worker.js](src/offline-worker.js) streams progress to the page, saves each response and writes `index.html` last to mark a complete copy. It also serves audio byte ranges for playback and seeking.
-- **Offline removal** uses [useOfflineGame.js](src/useOfflineGame.js) to estimate the space used, unregister the game worker and remove caches whose names start with `slime-on-road-`. The registration and cached files indicate whether offline play is available.
-
-The browser stores the high score in `slime.best`, preferences in `slime.options`, volume levels in `slime.volumes` and the mute switch in `slime.muted`. Removing the offline copy preserves these values. Clearing site data can remove both the offline copy and saved preferences.
-
-## Gameplay and rendering
-
-| Area | Implementation |
-| --- | --- |
-| Simulation | [game.js](src/game.js) generates roads, advances traffic, applies movement and collisions, and handles respawns. [Scene.jsx](src/Scene.jsx) connects input, the HUD and the simulation at 120 fixed steps per second. |
-| Pickups | [powers.js](src/powers.js) defines chances, effects, charge limits and notices. [powerBubbles.js](src/powerBubbles.js) renders the bubbles, ground markers and collection effects. |
-| World | [world.js](src/world.js), [environments.js](src/environments.js) and [atmosphere.js](src/atmosphere.js) build the 3D scene, scenery, lighting and weather effects. |
-| Weather and audio | [weather.js](src/weather.js) schedules the day and weather cycles. [ambience.js](src/ambience.js) mixes traffic, birds, crickets, wind and rain based on the environment, time and weather. |
-| Preferences | [Settings.jsx](src/objects/Settings.jsx), [preferences.js](src/preferences.js), [volumes.js](src/volumes.js) and [frameTiming.js](src/frameTiming.js) manage the audio mix, rendering presets and frame pacing. |
-
-A run starts at a random time of day. The day and night cycle lasts 90 seconds. Clear skies, rain and fog rotate every 16–26 seconds with four-second transitions. The forecast uses a separate random sequence so weather changes never alter the traffic layout. Pausing freezes the simulation and its timers.
-
-Sound defaults to 35% music, 70% ambience and 60% effects. Winner sounds start off. The graphics defaults are High quality, shadows and weather enabled, an unlimited gameplay frame rate and a hidden FPS counter. The main menu runs at up to 30 FPS. Lower presets reduce 3D resolution, view distance and particle counts while keeping the controls sharp.
-
-## Deploy the production build
-
-Serve the contents of `dist/` at the site root over HTTPS. Serve `/sw.js` and static assets directly and route visits to `/about-game` to `index.html`. The app uses root-relative asset paths. To pick up an updated offline build, visit while online and close all game tabs after the update downloads so the new worker can activate.
+- Serve `/sw.js` and static files directly. Route browser visits to `/about-game` to `/index.html`.
+- When adding a new asset format, check the extension filter in [vite.config.js](vite.config.js) so the offline build includes it.
+- To pick up a new offline build, visit while online and let the update download. Close all game tabs so the new worker can activate, then reopen the game.

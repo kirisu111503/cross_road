@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="138" height="40" viewBox="0 0 138 40" role="img" aria-label="Three.js r171">
+  <rect x=".5" y=".5" width="137" height="39" rx="7" fill="#111c34" stroke="#354667"/>
+  <g transform="translate(20 20)">
+    <path d="M0-13 11-6.5V6.5L0 13-11 6.5V-6.5ZM-11-6.5 0 0 11-6.5M0 0V13M0-13 0 0M-11 6.5 0 0 11 6.5" fill="none" stroke="#e0e9ff" stroke-width="1.45" stroke-linejoin="round"/>
+  </g>
+  <path d="M40 8V32" stroke="#354667"/>
+  <text x="89" y="25" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="13" fill="#e0e9ff">Three.js r171</text>
+</svg>
