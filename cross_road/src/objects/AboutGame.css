@@ -25,6 +25,22 @@
   text-shadow: 0 4px var(--ink);
   text-transform: uppercase;
 }
+.guide-modes {
+  display: grid;
+  grid-template-columns: 1fr 1.7fr;
+  gap: 10px;
+  font-size: clamp(9px, 2.6vw, 13px);
+}
+.guide-modes button {
+  min-height: 44px;
+  padding-inline: 0.4em;
+}
+.guide-modes [aria-pressed='true'] {
+  color: var(--gold);
+  --bg: #192747;
+  --top: #101938;
+  --bottom: #354b76;
+}
 .manual p,
 .manual dd,
 .power-guide,

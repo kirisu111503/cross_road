@@ -1,6 +1,7 @@
 const prefix = 'slime-on-road-'
 const cacheName = prefix + self.build.version
-const files = new Set(self.build.files)
+// Match the browser's encoded request paths, including spaces in voice filenames.
+const files = new Set(self.build.files.map(path => new URL(path, self.location.origin).pathname))
 
 async function downloadGame() {
   // The tab that requested installation isn't controlled by this worker yet.
@@ -105,7 +106,7 @@ self.addEventListener('fetch', (event) => {
     caches.match(path, { cacheName }).then((response) => {
       if (!response) return fetch(request)
       const range = request.headers.get('Range')
-      return range && path.endsWith('.mp3') ? audioRange(response, range) : response
+      return range && /\.(mp3|ogg)$/.test(path) ? audioRange(response, range) : response
     }),
   )
 })

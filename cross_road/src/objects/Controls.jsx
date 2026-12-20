@@ -4,6 +4,8 @@ import { powerIcons } from '../powers'
 
 const icons = {
   ...powerIcons,
+  gift: 'M2 1h4v1h1v1h2V2h1V1h4v4h2v3H9V5H7v3H0V5h2zM4 3v2h2V4H5V3zM12 3h-1v1h-1v1h2zM1 9h6v6H1zM9 9h6v6H9z',
+  shop: 'M2 1h12v2H2zM2 4h12l2 4v1h-3V8h-1v1H9V8H7v1H4V8H3v1H0V8zM1 10h2v3h4v-3h4v4h2v-4h2v6H1z',
   download: 'M6 1h4v6h3L8 12 3 7h3zM1 11h2v2h10v-2h2v4H1z',
   fps: 'M1 9h3v6H1zm5-4h4v10H6zm6-4h3v14h-3z',
   display: 'M0 1h16v11H9v1h3v2H4v-2h3v-1H0zM2 3v7h12V3z',
@@ -36,6 +38,17 @@ export function Icon({ name }) {
   )
 }
 Icon.propTypes = { name: PropTypes.string.isRequired }
+
+export function CoinCount({ coins, saved }) {
+  return (
+    <span className="coin-count" role="status" aria-label={coins + ' coins'}>
+      <Icon name="coin" />
+      <span key={coins}>{coins}</span>
+      {!saved && <small>Coins unsaved</small>}
+    </span>
+  )
+}
+CoinCount.propTypes = { coins: PropTypes.number.isRequired, saved: PropTypes.bool.isRequired }
 
 export function Tools({ muted, toggle, pause, openSettings, children }) {
   const [full, setFull] = useState(Boolean(document.fullscreenElement))

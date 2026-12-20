@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import PropTypes from 'prop-types'
-import { lives, newGame, pause, press, step } from './game'
-import { maxDashes, notices, powers } from './powers'
+import { newGame, newRun, pause, press, respawnProtection, step } from './game'
+import { maxDashes, notices } from './powers'
 import { skyState } from './weather'
 import { syncRoundAudio } from './ambience'
+import { aliceGreeting, createAliceVoice } from './aliceVoice'
 import { createFramePacer, createFpsMeter } from './frameTiming'
-import { Icon, Tools } from './objects/Controls'
+import { CoinCount, Icon, Tools } from './objects/Controls'
 import './Scene.css'
 
 const keys = {
@@ -25,33 +26,41 @@ const dialogs = {
   over: ['Game over', 'Try again'],
   clear: ['You made it!', 'Next level'],
 }
-const timedPowers = ['armor', 'immunity', 'slow']
+const timedPowers = ['armor', 'blocked', 'immunity', 'slow', 'stop']
 
-function display(g) {
+function display(g, waitingForWin = false) {
   const { phase, condition } = skyState(g.weather)
   return {
     phase,
     condition,
     state: g.state,
+    waitingForWin,
     score: g.score,
     hearts: g.hearts,
+    gained: g.gained,
+    bubbleProtection: g.bubbleProtection,
     dashes: g.dashes,
     flight: Math.ceil(g.flight * 10) / 10,
     flying: !!g.move?.flying,
     armor: Math.ceil(g.armor * 10) / 10,
+    blocked: Math.ceil((g.lanes.find((lane) => lane.clearTime)?.clearTime ?? 0) * 10) / 10,
     slow: Math.ceil(g.slow * 10) / 10,
+    stop: Math.ceil(g.stop * 10) / 10,
     notice: g.noticeTime > 0 ? g.notice : null,
     row: Math.floor(g.y * 10) / 10,
     finish: g.finish,
     environment: g.environment,
     immunity: Math.ceil(g.immunity * 10) / 10,
     delay: Math.ceil(g.wait * 10) / 10,
-    hit: g.hit > 0,
+    hit: g.hit > 0 || g.waitingToRespawn,
   }
 }
 
 export default function Scene({
   world,
+  mode,
+  best,
+  equippedSkin,
   options,
   quit,
   music,
@@ -61,15 +70,37 @@ export default function Scene({
   muted,
   toggle,
   onRecord,
+  levels,
+  coins,
+  coinsSaved,
+  collectCoin,
   lastEnvironment,
 }) {
   const game = useRef(null)
-  if (!game.current) game.current = newGame(0, lives, Math.random, { environment: lastEnvironment })
+  const latestLevels = useRef(levels)
+  latestLevels.current = levels
+  if (!game.current) game.current = newRun(levels, lastEnvironment, equippedSkin, mode)
+  const { stats } = game.current
   const [hud, setHud] = useState(() => display(game.current))
   const [fps, setFps] = useState(null)
   const [backgrounded, setBackgrounded] = useState(document.hidden)
   const latest = useRef(hud)
+  const advanceButton = useRef(null)
   const sound = useRef({})
+  const voice = useRef(null)
+  useEffect(() => {
+    game.current.equippedSkin = equippedSkin
+    if (equippedSkin !== 'exclusive') return
+    const alice = createAliceVoice(new Audio())
+    voice.current = alice
+    return () => {
+      alice.stop()
+      voice.current = null
+    }
+  }, [equippedSkin])
+  useEffect(() => {
+    voice.current?.sync(effectsVolume, muted, backgrounded || hud.state === 'paused')
+  }, [equippedSkin, effectsVolume, muted, backgrounded, hud.state])
   const effectLevel = useRef(effectsVolume)
   useEffect(() => {
     effectLevel.current = effectsVolume
@@ -78,22 +109,30 @@ export default function Scene({
   const record = useRef(onRecord)
   record.current = onRecord
 
-  const update = useCallback(() => {
-    const next = display(game.current)
+  const update = useCallback((delta = 0) => {
+    const g = game.current
+    const next = display(g, g.state === 'clear' && voice.current?.waitingFor('win', delta))
     if (Object.keys(next).some((key) => next[key] !== latest.current[key])) {
       latest.current = next
       setHud(next)
     }
   }, [])
 
+  useEffect(() => {
+    if (hud.state === 'clear' && !hud.waitingForWin && document.activeElement === document.body) {
+      advanceButton.current?.focus()
+    }
+  }, [hud.state, hud.waitingForWin])
+
   const resume = useCallback(() => {
     const g = game.current
     if (g.state === 'clear') {
+      if (voice.current?.waitingFor('win')) return
       sound.current.clear?.pause()
       game.current = newGame(g.score, g.hearts, Math.random, g)
     } else if (g.state === 'over') {
       sound.current.hit?.pause()
-      game.current = newGame(0, lives, Math.random, { environment: g.environment })
+      game.current = newRun(latestLevels.current, g.environment, g.equippedSkin, g.mode)
     } else g.state = 'running'
     // Retry interrupted playback directly in the button/key gesture.
     syncRoundAudio(music.current, ambience.current, game.current, document.hidden)
@@ -120,47 +159,87 @@ export default function Scene({
     const frameDue = createFramePacer(options.fpsLimit)
     let countFrame
     let elapsed = 0
+    let lastSpeech = 0
     function resize() {
       dirty = true
     }
-    function playPop() {
-      if (!audio.muted && !document.hidden) ambience.current?.pop(effectLevel.current)
+    function onPickup(type) {
+      if (type === 'coin') collectCoin()
+      if (!audio.muted && !document.hidden) {
+        ambience.current?.action(game.current.equippedSkin, type === 'coin' ? 'coin' : 'bubble', effectLevel.current)
+        if (type !== 'coin') voice.current?.say('get-power')
+      }
+    }
+    function playResult(event) {
+      if (audio.muted || document.hidden || !effectLevel.current) return
+      if (event === 'clear' && !options.winnerSounds) return
+      if (event === 'hit') {
+        voice.current?.say('defeated')
+        if (ambience.current?.action(game.current.equippedSkin, 'death', effectLevel.current)) return
+      } else if (voice.current) {
+        voice.current.say('win')
+        return
+      }
+      const effect = (sound.current[event] ??= new Audio(
+        event === 'hit' ? '/splat.mp3' : '/levelup.mp3',
+      ))
+      effect.currentTime = event === 'hit' ? 0 : 1
+      effect.volume = effectLevel.current
+      effect.play().catch(() => {})
     }
     function tick(now) {
       const delta = Math.max(0, Math.min(0.1, (now - last) / 1000))
       last = now
       const g = game.current
       if (g.state === 'running') {
+        const previousScore = g.score
         elapsed += delta
         while (elapsed >= fixedStep) {
           elapsed -= fixedStep
-          const event = step(g, fixedStep, playPop)
-          if (event) {
-            if (event === 'clear') record.current(g.score)
-            const enabled = event !== 'clear' || options.winnerSounds
-            if (enabled && !audio.muted && effectLevel.current > 0) {
-              const effect = (sound.current[event] ??= new Audio(
-                event === 'hit' ? '/splat.mp3' : '/levelup.mp3',
-              ))
-              effect.currentTime = event === 'hit' ? 0 : 1
-              effect.volume = effectLevel.current
-              effect.play().catch(() => {})
+          if (voice.current && !document.hidden && !audio.muted && effectLevel.current > 0 && g.time === 0) {
+            if (!g.score) voice.current.say(aliceGreeting())
+            else if (options.winnerSounds) voice.current.say('level-up')
+          }
+          const previousMove = g.move
+          const wasFlying = g.move?.flying
+          const holdRespawn = (g.hit > 0 || g.waitingToRespawn) && voice.current?.waitingFor('defeated', fixedStep)
+          const event = step(g, fixedStep, onPickup, holdRespawn)
+          if (!audio.muted && !document.hidden && effectLevel.current > 0) {
+            if (!wasFlying && g.move?.flying) {
+              ambience.current?.action(g.equippedSkin, 'fly', effectLevel.current)
+              voice.current?.say('using-skill')
+            }
+            if (g.move !== previousMove && g.move?.action === 'dash') {
+              ambience.current?.action(g.equippedSkin, 'dash', effectLevel.current)
+              voice.current?.say('battle')
             }
           }
+          if (event) playResult(event)
         }
+        if (g.score > previousScore) record.current(g.score)
         // Simulation and input keep their own timing even when a draw is skipped.
         if (g.state !== 'running' || frameDue(now)) {
           update()
           dirty = true
         }
+      } else if (g.state === 'clear' && latest.current.waitingForWin) {
+        // A cleared level no longer advances the simulation. Keep checking
+        // playback until the victory line ends or becomes unavailable.
+        update(delta)
       }
       // Keep bird calls and crickets scheduled even while the result is shown.
+      const flying = g.state === 'running' && g.move?.flying && !g.hit && !audio.muted && !document.hidden
+      ambience.current?.flight(flying ? g.equippedSkin : null, effectLevel.current)
       if (g.state !== 'paused' && !audio.muted && !document.hidden) {
         ambience.current?.update(g, options.weather)
       }
       if (g.state !== 'running') countFrame = null
+      const speech = g.state === 'paused' ? 0 : voice.current?.mouthOpen() ?? 0
+      // The level stops moving at the finish, but Alice can still be speaking.
+      if (g.state !== 'running' && speech !== lastSpeech && frameDue(now)) dirty = true
       if (dirty) {
-        world.draw(g, now, options)
+        world.draw(g, now, options, speech)
+        lastSpeech = speech
         if (options.showFps && g.state === 'running') {
           countFrame ??= createFpsMeter(setFps)
           countFrame(now)
@@ -238,7 +317,7 @@ export default function Scene({
       world.canvas.removeEventListener('pointermove', lookMove)
       world.canvas.removeEventListener('lostpointercapture', lookEnd)
     }
-  }, [stop, resume, update, music, ambience, world, options])
+  }, [stop, resume, update, music, ambience, world, options, collectCoin])
 
   function control(action, content) {
     return (
@@ -265,8 +344,14 @@ export default function Scene({
   }
 
   const dialog = dialogs[hud.state]
+  const unlimited = mode === 'unlimited'
+  const distance = hud.score + (hud.score === 1 ? ' row' : ' rows')
   const condition = options.weather ? hud.condition : 'clear'
   const reward = notices[hud.notice]
+  let rewardLabel = reward?.label
+  if (hud.notice === 'slow') rewardLabel = `Traffic −${stats.slowPercent}%`
+  if (hud.notice === 'life' && hud.gained > 1) rewardLabel = `+${hud.gained} lives`
+  if (hud.notice === 'dash' && hud.gained > 1) rewardLabel = `+${hud.gained} dashes`
   const activePowers = timedPowers.filter((type) => hud[type] > 0)
   const dashCount = hud.dashes + '/' + maxDashes
   const cooling = hud.dashes > 0 && hud.delay > 0
@@ -283,9 +368,9 @@ export default function Scene({
     <>
       <div className="readouts">
         <div className="status pixel">
-          <span>LV {hud.state === 'clear' ? hud.score : hud.score + 1}</span>
+          <span>{unlimited ? distance : 'LV ' + (hud.state === 'clear' ? hud.score : hud.score + 1)}</span>
           <div className="lives" role="img" aria-label={hud.hearts + ' lives'}>
-            {Array.from({ length: lives }, (_, i) => (
+            {Array.from({ length: stats.health }, (_, i) => (
               <span key={i} className={i < hud.hearts ? '' : 'lost'}>
                 <Icon name="heart" />
               </span>
@@ -299,22 +384,28 @@ export default function Scene({
               {condition !== 'clear' && <Icon name={condition} />}
             </span>
             {hud.environment}
+            <CoinCount coins={coins} saved={coinsSaved} />
           </span>
-          <div
-            className="progress"
-            aria-label="Level progress"
-            role="progressbar"
-            aria-valuemax={hud.finish}
-            aria-valuenow={hud.row}
-          >
-            <div style={{ width: (hud.row / hud.finish) * 100 + '%' }} />
-          </div>
+          {unlimited ? (
+            <span className="road-best"><Icon name="trophy" /> Best {best} {best === 1 ? 'row' : 'rows'}</span>
+          ) : (
+            <div
+              className="progress"
+              aria-label="Level progress"
+              role="progressbar"
+              aria-valuemax={hud.finish}
+              aria-valuenow={hud.row}
+            >
+              <div style={{ width: (hud.row / hud.finish) * 100 + '%' }} />
+            </div>
+          )}
         </div>
         {activePowers.length > 0 && (
           <div className="powers pixel">
             {activePowers.map((type) => {
-              const { icon, color, duration, label } = powers[type]
-              const name = type === 'slow' ? 'Slow' : label
+              const { icon, color, label: name } = notices[type]
+              const duration = type === 'immunity' && !hud.bubbleProtection
+                ? respawnProtection : stats.duration[type]
               return (
                 <div key={type} role="timer" aria-label={name} style={{ color }}>
                   <Icon name={icon} />
@@ -332,7 +423,7 @@ export default function Scene({
       {reward && !hud.hit && !dialog && (
         <div key={hud.notice} className="pickup pixel" role="status" style={{ color: reward.color }}>
           <Icon name={reward.icon} />
-          {reward.label}
+          {rewardLabel}
           {hud.notice === 'dashCooldown' && ` ${hud.delay.toFixed(1)}s`}
         </div>
       )}
@@ -385,9 +476,18 @@ export default function Scene({
           <section className="dialog pixel" role="dialog" aria-modal="true" aria-label={dialog[0]}>
             <h2>{dialog[0]}</h2>
             <p>
-              {hud.score} {hud.score === 1 ? 'crossing' : 'crossings'} complete
+              {unlimited
+                ? <>Unlimited Road<br />{distance} · Best {best}</>
+                : <>{hud.score} {hud.score === 1 ? 'crossing' : 'crossings'} complete</>}
             </p>
-            <button autoFocus className="pixel primary" onClick={resume}>
+            <button
+              ref={advanceButton}
+              autoFocus
+              className="pixel primary"
+              disabled={hud.waitingForWin}
+              onClick={resume}
+            >
+              {hud.waitingForWin && <Icon name="sound" />}
               {dialog[1]}
             </button>
             {hud.state === 'paused' && (
@@ -406,6 +506,9 @@ export default function Scene({
 }
 Scene.propTypes = {
   world: PropTypes.object.isRequired,
+  mode: PropTypes.oneOf(['classic', 'unlimited']).isRequired,
+  best: PropTypes.number.isRequired,
+  equippedSkin: PropTypes.string.isRequired,
   options: PropTypes.object.isRequired,
   lastEnvironment: PropTypes.string,
   quit: PropTypes.func,
@@ -416,4 +519,8 @@ Scene.propTypes = {
   muted: PropTypes.bool,
   toggle: PropTypes.func,
   onRecord: PropTypes.func,
+  levels: PropTypes.object.isRequired,
+  coins: PropTypes.number.isRequired,
+  coinsSaved: PropTypes.bool.isRequired,
+  collectCoin: PropTypes.func.isRequired,
 }

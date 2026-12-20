@@ -3,9 +3,12 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { buildLandscape, tile } from './environments'
 import { createAtmosphere, createHeadlights } from './atmosphere'
-import { roads } from './game'
+import { carPresent, roads } from './game'
 import { defaultGraphics, pixelRatio, presets } from './preferences'
 import { createPowerBubbles } from './powerBubbles'
+import { createWardrobe } from './slimeSkins'
+import { createSkinEffects } from './skinEffects'
+import { deathProgress, drawDeathFrame } from './deathEffects'
 import { startupFiles, trackAssets } from './gameAssets'
 
 // Each GLB has a different origin. Keep the pivot on the ground, centered
@@ -133,6 +136,29 @@ function createShield() {
   return new THREE.Mesh(new THREE.SphereGeometry(1.42, 32, 20), material)
 }
 
+function createDeathSprite(scene) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 384
+  const ctx = canvas.getContext('2d')
+  const map = new THREE.CanvasTexture(canvas)
+  map.colorSpace = THREE.SRGBColorSpace
+  map.generateMipmaps = false
+  map.minFilter = THREE.LinearFilter
+  // Keep the effect visible even when a truck covers the impact point.
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, depthWrite: false, fog: false }))
+  sprite.renderOrder = 10
+  sprite.scale.setScalar(5.6)
+  scene.add(sprite)
+  return (id, progress, position) => {
+    sprite.visible = progress !== null && progress < 1
+    if (!sprite.visible) return
+    sprite.position.copy(position)
+    sprite.position.y += 0.6
+    drawDeathFrame(ctx, id, progress)
+    map.needsUpdate = true
+  }
+}
+
 // TextureLoader alone doesn't expose transfer progress. Decode the downloaded
 // blob without making a second network request.
 async function loadSky(path, onProgress) {
@@ -186,6 +212,10 @@ export async function createWorld(canvas, signal, onProgress) {
   const body = grounded(slime)
   body.rotation.y = Math.PI / 2 + 0.16
   player.add(body)
+  const wardrobe = createWardrobe(player, body, renderer)
+  const skinEffects = createSkinEffects(scene)
+  const drawDeath = createDeathSprite(scene)
+  let equippedSkin = 'classic'
   scene.add(player)
   const shadowTexture = shadowMap()
   const plane = new THREE.PlaneGeometry(1, 1)
@@ -283,17 +313,16 @@ export async function createWorld(canvas, signal, onProgress) {
     }
   }
   const preview = { x: 0, y: 0, height: 0, landing: 0, motion: 0, stride: 0 }
-  let activeStreets, landscape, lanes
-  function buildCourse(game) {
-    // Retire only generated geometry. The GLB clones share their GPU resources.
-    if (landscape) dispose(landscape)
-    course.clear()
-    landscape = buildLandscape(course, game, road, arch, town)
-    activeStreets = game.streets
-    lanes = game.lanes.map((lane) => {
+  const sections = new Map()
+  function buildSection(game, section) {
+    const root = new THREE.Group()
+    root.position.z = -section.origin * tile
+    course.add(root)
+    const landscape = buildLandscape(root, game, section, road, arch, town)
+    const lanes = section.lanes.map((lane) => {
       const group = new THREE.Group()
-      course.add(group)
-      group.position.z = -lane.row * tile
+      root.add(group)
+      group.position.z = -(lane.row - section.origin) * tile
       const cars = []
       // Pool the vehicles spanning both tunnel entrances. Geometry and materials
       // are shared. Wrapping a lane never loads or disposes a model.
@@ -309,8 +338,25 @@ export async function createWorld(canvas, signal, onProgress) {
         cars.push({ car, wheels, n })
         group.add(car)
       }
-      return { group, cars }
+      return { lane, group, cars }
     })
+    return { root, landscape, lanes }
+  }
+
+  let activeSections, lanes
+  function syncCourse(game) {
+    for (const [section, { root, landscape }] of sections) {
+      if (game.sections.includes(section)) continue
+      // Retire only generated geometry. The GLB clones share their GPU resources.
+      dispose(landscape)
+      course.remove(root)
+      sections.delete(section)
+    }
+    for (const section of game.sections) {
+      if (!sections.has(section)) sections.set(section, buildSection(game, section))
+    }
+    lanes = game.sections.flatMap(section => sections.get(section).lanes)
+    activeSections = game.sections
   }
 
   let preset
@@ -332,7 +378,7 @@ export async function createWorld(canvas, signal, onProgress) {
     }
   }
   window.addEventListener('resize', resize)
-  function draw(game, now = 0, options = defaultGraphics) {
+  function draw(game, now = 0, options = defaultGraphics, speech = 0) {
     if (preset !== presets[options.quality]) {
       preset = presets[options.quality]
       resize()
@@ -346,7 +392,7 @@ export async function createWorld(canvas, signal, onProgress) {
       z = -g.y * tile
     course.visible = !menu
     lobby.visible = menu
-    if (!menu && activeStreets !== g.streets) buildCourse(g)
+    if (!menu && activeSections !== g.sections) syncCourse(g)
     const portrait = Math.max(0, 1 - camera.aspect)
     if (menu) {
       camera.fov = 46 + portrait * 18
@@ -365,18 +411,20 @@ export async function createWorld(canvas, signal, onProgress) {
     bubbles(game, camera)
     const brightness = atmosphere(game, camera, preset, options.weather)
     headlights.begin(brightness)
-    if (!menu) landscape.userData.lamps.emissiveIntensity = brightness
+    if (!menu) {
+      for (const { landscape } of sections.values()) landscape.userData.lamps.emissiveIntensity = brightness
+    }
     for (let i = 0; !menu && i < lanes.length; i++) {
-      const { group, cars } = lanes[i]
-      const lane = g.lanes[i]
+      const { lane, group, cars } = lanes[i]
       group.visible = lane.row - g.y < preset.lanes && lane.row - g.y > -3
       if (!group.visible) continue
       const offset = lane.offset
       for (const { car, wheels, n } of cars) {
-        car.position.x = (offset + n * lane.spacing) * tile
-        car.visible = Math.abs(car.position.x) < 33 && Math.abs(car.position.x - x) < 32
+        const carX = offset + n * lane.spacing
+        car.position.x = carX * tile
+        car.visible = carPresent(g, lane, carX) && Math.abs(car.position.x - x) < 32
         if (car.visible) {
-          headlights.add(car.position.x, group.position.z, lane)
+          headlights.add(car.position.x, -lane.row * tile, lane)
           for (const wheel of wheels) wheel.rotation.x = (g.trafficTime * Math.abs(lane.speed) * tile) / 0.4
         }
       }
@@ -389,17 +437,26 @@ export async function createWorld(canvas, signal, onProgress) {
     const flex = moving
       ? 0.13 * Math.sin(phase * 2 * Math.PI)
       : g.motion * (0.072 * Math.sin(g.stride) - 0.055)
-    const stretch = g.hit ? 0.23 : 1 + 0.035 * Math.sin(t * 4) + flex - 0.2 * landing
-    const scale = menu ? 1.17 : 1
+    const death = deathProgress(game, equippedSkin)
+    const stretch = g.hit || g.state === 'over' ? 0.23 : 1 + 0.035 * Math.sin(t * 4) + flex - 0.2 * landing
+    // Leave room below the title for ears, crowns and other tall accessories.
+    const baseScale = equippedSkin === 'exclusive' ? 0.82 : 0.91
+    const lobbyScale = body.visible ? 1.17 : baseScale + 0.32 * portrait
+    const scale = menu ? lobbyScale : 1 - THREE.MathUtils.smoothstep(death ?? 0, 0, 0.23)
     const spread = scale / Math.sqrt(stretch)
+    player.visible = contact.visible = scale > 0
     player.position.set(x, 0.04 + jump, z)
     player.rotation.y = menu ? 0.35 * Math.sin(t * 1.3) : g.facing
     player.rotation.x = menu ? 0 : g.leanZ
     player.rotation.z = menu ? 0 : g.leanX
     player.scale.set(spread, scale * stretch, spread * (dash ? 1.7 : 1))
+    if (dash && equippedSkin === 'exclusive') player.rotation.set(0, Math.PI, 0)
+    wardrobe.animate(t, menu ? null : camera, game, speech)
+    skinEffects(game, equippedSkin, camera)
+    drawDeath(equippedSkin, death, player.position)
     contact.position.set(x, 0.08, z)
     contact.material.opacity = 1 / (1 + jump * 0.6)
-    halo.visible = !menu
+    halo.visible = !menu && death === null
     halo.position.set(x, 0.09, z)
     shield.visible = (g.immunity > 0 || g.armor > 0) && g.state !== 'clear'
     halo.material.color.set(g.immunity > 0 ? 0x60ffff : g.armor > 0 ? 0xff9926 : 0xffe350)
@@ -413,6 +470,11 @@ export async function createWorld(canvas, signal, onProgress) {
   return {
     canvas,
     draw,
+    previewSkin: wardrobe.previewSkin,
+    setSkin(id) {
+      wardrobe.setSkin(id)
+      equippedSkin = id
+    },
     dispose() {
       window.removeEventListener('resize', resize)
       dispose(scene)

@@ -89,7 +89,71 @@ button.pixel.pressed {
   font-size: 1.65em;
   filter: drop-shadow(0 2px #b16d23);
 }
+.best-score {
+  display: inline-flex;
+  align-items: center;
+  gap: inherit;
+}
 .best b {
   color: var(--gold);
   font-weight: normal;
+}
+.coin-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  color: var(--gold);
+  margin-left: 0.2em;
+  padding-left: 0.85em;
+  border-left: 2px solid #6378a0;
+}
+.coin-count svg {
+  font-size: 1.45em;
+  filter: drop-shadow(0 2px #b16d23);
+}
+.coin-count > span {
+  animation: coin-pop 0.24s ease-out;
+}
+@keyframes coin-pop {
+  50% { transform: scale(1.25); color: white; }
+}
+.coin-count small {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  padding: 5px;
+  font-size: 9px;
+  white-space: nowrap;
+  background: var(--ink);
+  color: #ffadaa;
+}
+@media (max-width: 440px) {
+  .best {
+    font-size: 10px;
+    gap: 0.45em;
+    padding-inline: 0.6em;
+  }
+}
+@media (max-width: 510px) {
+  .best {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    height: 48px;
+  }
+  .best-score {
+    gap: 0.45em;
+    font-size: min(2.8vw, 11px);
+  }
+  .best .coin-count {
+    border: 0;
+    padding: 0;
+    margin: 0;
+  }
+}
+@media (max-width: 360px) {
+  .best-score .distance-label {
+    position: absolute;
+    clip-path: inset(50%);
+  }
 }

@@ -15,9 +15,19 @@
 .game .world {
   image-rendering: auto;
 }
+.alice-talk {
+  position: absolute;
+  top: 41%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(34dvh, 65vw);
+  height: 25dvh;
+  background: transparent;
+  border-radius: 40%;
+}
 .menu {
   top: 69%;
-  width: clamp(220px, 39dvh, 460px);
+  width: min(94vw, clamp(380px, 64dvh, 680px));
   display: grid;
   gap: 2.3dvh;
 }
@@ -25,12 +35,38 @@
   height: 10dvh;
   font-size: clamp(18px, 3.55dvh, 44px);
 }
+.menu-links {
+  display: grid;
+  grid-template-columns: 1fr 0.7fr 1.25fr;
+  gap: clamp(6px, 1.4dvh, 14px);
+}
+.menu-links button {
+  color: #89f5ff;
+}
+.menu-links .shop-link {
+  color: var(--gold);
+}
 .menu .secondary {
   height: 7.7dvh;
-  font-size: clamp(11px, 1.72dvh, 22px);
+  font-size: clamp(10px, 1.55dvh, 17px);
+  padding-inline: 0.45em;
+}
+.menu-extras {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: min(3vw, 2.5dvh);
+}
+.redeem-link {
+  height: 5.8dvh;
+  color: var(--gold);
+  font-size: min(2.6vw, 1.55dvh, 15px);
+  white-space: nowrap;
+}
+.redeem-link svg {
+  font-size: 1.5em;
 }
 .offline-status {
-  justify-self: center;
   background: transparent;
   text-decoration: underline;
   text-underline-offset: 0.35em;
@@ -41,19 +77,96 @@
 .secondary svg {
   font-size: 1.4em;
 }
+.mode-picker::backdrop {
+  background: #101932c9;
+}
+.pixel.mode-picker[open] {
+  display: grid;
+  width: min(510px, 94vw);
+  max-height: 94dvh;
+  padding: clamp(16px, 4vmin, 28px);
+  gap: clamp(14px, 2.5dvh, 22px);
+  color: white;
+  font-size: clamp(11px, 2.8vw, 15px);
+  touch-action: pan-y;
+}
+.mode-picker h2 {
+  color: var(--gold);
+  text-align: center;
+  text-shadow: 0 3px var(--ink);
+  font-size: 1.25em;
+}
+.mode-picker button:not(.back) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 1.2em 1em;
+  text-align: left;
+}
+.mode-picker .unlimited {
+  --bg: #70efff;
+  --top: #d1fbff;
+  --bottom: #279dbd;
+  color: var(--ink);
+  text-shadow: 0 0.08em #c4fbff;
+}
+.mode-picker span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+}
+.mode-best {
+  font-size: 0.72em;
+}
+.mode-best svg {
+  font-size: 1.4em;
+}
+.mode-picker small {
+  flex-basis: 100%;
+  font: 600 15px/1.35 system-ui, sans-serif;
+  text-transform: none;
+  text-shadow: none;
+}
+.mode-picker .back {
+  min-height: 44px;
+}
+@media (max-height: 430px) {
+  .pixel.mode-picker[open] {
+    padding: 12px 16px 16px;
+    gap: 12px;
+    font-size: 12px;
+  }
+  .mode-picker button:not(.back) {
+    padding: 0.85em 1em;
+    gap: 0.4em;
+  }
+  .mode-picker small {
+    font-size: 14px;
+  }
+  .mode-picker .back {
+    min-height: 38px;
+  }
+}
 @media (max-aspect-ratio: 6/5) {
   .logo {
     top: 12%;
     width: min(68dvh, 94vw);
   }
   .menu {
-    width: min(72vw, 40dvh);
+    width: min(94vw, 64dvh);
   }
   .menu .primary {
     font-size: min(6vw, 3.5dvh);
   }
   .menu .secondary {
-    font-size: min(3.4vw, 1.7dvh);
+    font-size: min(2.7vw, 1.5dvh);
+  }
+}
+@media (max-width: 480px) and (min-height: 481px) {
+  .menu .secondary {
+    flex-direction: column;
+    gap: 0.4em;
+    padding-inline: 0.15em;
   }
 }
 @media (max-aspect-ratio: 3/5) {
@@ -63,15 +176,19 @@
 }
 @media (max-height: 480px) {
   .menu {
-    width: min(47dvh, 65vw);
-    gap: 2.4dvh;
+    width: min(105dvh, 94vw);
+    gap: 1.8dvh;
   }
   .menu .primary {
-    height: 12dvh;
+    height: 10dvh;
     font-size: 4dvh;
   }
   .menu .secondary {
-    height: 10dvh;
+    height: 8dvh;
     font-size: 2.3dvh;
+  }
+  .redeem-link {
+    height: 7dvh;
+    font-size: 2dvh;
   }
 }

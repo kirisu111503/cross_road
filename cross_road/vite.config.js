@@ -17,7 +17,7 @@ function offlineGame() {
     writeBundle({ dir }) {
       const worker = readFileSync(new URL('./src/offline-worker.js', import.meta.url), 'utf8')
       const files = readdirSync(dir, { recursive: true })
-        .filter((file) => /\.(html|css|js|woff2?|glb|png|jpg|ico|mp3)$/.test(file) && file !== 'sw.js')
+        .filter((file) => /\.(html|css|js|woff2?|glb|png|jpg|ico|mp3|ogg)$/.test(file) && file !== 'sw.js')
         .map((file) => '/' + file.replaceAll('\\', '/'))
         .sort()
       // Show the size before a player downloads anything for offline use.

@@ -39,7 +39,7 @@ Package versions below come from [package-lock.json](package-lock.json). Tests a
 | 3D | Three.js 0.171.0, WebGL 2 | Load GLB models and draw traffic, scenery and effects |
 | 2D | Canvas 2D, SVG, CSS, Press Start 2P 5.3.1 | Draw the logo, loading art, icons and pixel text |
 | Audio | Web Audio API, HTML audio | Generate ambience and play music and effects |
-| Data | Web Storage, Service Worker API, Cache Storage | Save scores, settings and offline files |
+| Data | Web Storage, Service Worker API, Cache Storage | Save coins, scores, settings and offline files |
 | Build | Vite 6.0.6, React plugin 4.3.4 | Serve the app, split bundles and build the worker |
 | Tests | Node.js test runner, ESLint 9.15.0 | Test game logic and lint JS and JSX |
 
@@ -66,15 +66,22 @@ Scene.jsx
 | Task | Start here |
 | --- | --- |
 | Change movement, traffic, collisions or respawns | [game.js](src/game.js) owns the rules. [Scene.jsx](src/Scene.jsx) translates keyboard and touch input. |
-| Tune pickup odds or effects | [powers.js](src/powers.js) defines placement, limits and notices. [powerBubbles.js](src/powerBubbles.js) draws bubbles, markers and collection effects. |
+| Tune pickup odds or effects | [powers.js](src/powers.js) defines placement, limits and notices. [powerBubbles.js](src/powerBubbles.js) draws coins, bubbles, markers and collection effects. |
+| Adjust progression | [upgrades.js](src/upgrades.js) defines level limits, prices and gameplay benefits. [Upgrades.jsx](src/objects/Upgrades.jsx) previews the same values. |
+| Manage redeem codes | [redeem.js](src/redeem.js) matches salted PBKDF2-SHA-256 hashes to rewards. Keep plaintext codes out of source and tests. Use HTTPS or localhost for Web Crypto. Offline validation and local saves cannot enforce account-wide claim limits. |
+| Change the skin shop | [skins.js](src/skins.js) defines the catalog, prices and ownership rules. [slimeSkins.js](src/slimeSkins.js) builds the models used for shop previews, the menu and gameplay. |
+| Tune skin effects | [skinEffects.js](src/skinEffects.js) draws the equipped skin’s trail, jump bursts and dash streaks using game time and distance traveled. |
+| Change death animations | [deathEffects.js](src/deathEffects.js) draws the same frames for the shop and game. During play, the hit timer controls the animation. |
 | Add scenery or change lighting | [world.js](src/world.js) owns the renderer. [environments.js](src/environments.js) builds the maps. [atmosphere.js](src/atmosphere.js) draws weather effects. |
-| Adjust weather or audio | [weather.js](src/weather.js) schedules the forecast. [ambience.js](src/ambience.js) mixes traffic, wildlife, wind and rain. [volumes.js](src/volumes.js) sets channel levels. |
+| Adjust weather or audio | [weather.js](src/weather.js) schedules the forecast. [ambience.js](src/ambience.js) mixes traffic, wildlife, wind and rain. [volumes.js](src/volumes.js) sets channel levels. [aliceVoice.js](src/aliceVoice.js) plays Alice’s lines from [alice-audio](public/audio/alice-audio). |
+| Update Alice’s mouth animation | After adding or replacing an OGG recording, run `node scripts/alice-mouth.mjs` from this directory with FFmpeg installed. Commit the generated [timing data](src/aliceMouthTracks.js) with the audio. Playback follows the voice clip’s current time and works offline. |
 | Change the interface | [Controls.jsx](src/objects/Controls.jsx) contains the icons and toolbar. [Settings.jsx](src/objects/Settings.jsx) edits options defined in [preferences.js](src/preferences.js). |
 | Replace startup assets | Keep [gameAssets.js](src/gameAssets.js) in the order [world.js](src/world.js) expects. Place models and textures in [public/](public/). Restart Vite after changing file sizes. |
 
 <details>
 <summary><strong>Runtime defaults and timing</strong></summary>
 
+- **Classic** counts eight-road rounds. The traffic multiplier rises from 1.0 to 2.2 over 12 wins. **Unlimited Road** uses the base stats from `statsFor()` and a constant traffic multiplier of 1.1. Each eight-road section gets its own setting from Classic’s shuffle. The renderer builds the scenery ahead, blends lighting across boundaries and disposes of retired sections.
 - **Graphics** starts on High with shadows and weather enabled, no gameplay FPS cap and the FPS counter hidden. The menu caps rendering at 30 FPS. Lower presets reduce 3D resolution, view distance and particle counts while keeping the interface sharp.
 - **Audio** starts at 35% music, 70% ambience and 60% effects. Winner sounds are off.
 - **Weather** starts at a random time of day. A full cycle takes 90 seconds. Clear skies, rain and fog rotate every 16–26 seconds with four-second transitions. The forecast has its own random sequence so it cannot alter traffic layouts.
@@ -107,7 +114,7 @@ Both downloads use [LoadingScreen.jsx](src/objects/LoadingScreen.jsx) and [local
 
 ### Offline installation
 
-The `offline-game` plugin in [vite.config.js](vite.config.js) inventories the production files, injects a storage estimate into the HTML and generates `dist/sw.js` with a versioned file list. [offline-worker.js](src/offline-worker.js) reports progress, caches responses and writes `/index.html` last as the completion marker. It also handles MP3 byte ranges for audio seeking.
+The `offline-game` plugin in [vite.config.js](vite.config.js) inventories the production files, injects a storage estimate into the HTML and generates `dist/sw.js` with a versioned file list. [offline-worker.js](src/offline-worker.js) reports progress, caches responses and writes `/index.html` last as the completion marker. It also handles MP3 and OGG byte ranges for audio seeking.
 
 ### Removal and saved preferences
 
@@ -115,7 +122,10 @@ The `offline-game` plugin in [vite.config.js](vite.config.js) inventories the pr
 
 | Key | Value |
 | --- | --- |
-| `slime.best` | Best score |
+| `slime.best` | Most rounds won in Classic |
+| `slime.bestRows` | Farthest row reached in Unlimited Road |
+| `slime.progress` | Coin balance, upgrade levels, owned skin IDs, equipped skin ID and numeric reward claim IDs, saved together on pickup, purchase, equip or redemption |
+| `slime.coins` | Original balance used only when there is no combined save |
 | `slime.options` | Graphics settings and winner sound preference |
 | `slime.volumes` | Music, ambience and effects levels |
 | `slime.muted` | Master mute switch |

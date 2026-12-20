@@ -1,7 +1,7 @@
 # ![Slime on Road](docs/readme/slime-on-road.png)
 
 <p align="center">
-  <strong>Help Rimuru cross eight busy roads.</strong><br>
+  <strong>Win rounds in Classic or go the distance in Unlimited Road.</strong><br>
   Dash through a gap or fly over traffic on the way back to the meadow.
 </p>
 
@@ -20,12 +20,11 @@
 
 ## <img src="docs/readme/title-play.png" width="42" align="absmiddle" alt="">How to play
 
-**Slime on Road** is a 3D browser game for keyboard and touchscreen. Select **Play** or press <kbd>Enter</kbd> to start with **five hearts, five dashes and three seconds of flight**.
+**Slime on Road** is a 3D browser game for keyboard and touchscreen. Select **Play** or press <kbd>Enter</kbd> to choose a mode. Your first run includes **five hearts, five dashes and three seconds of flight**.
 
-- **Cross eight roads** to reach the checkered line and earn a point. Catch your breath on the grass or sidewalk between roads.
-- **Watch the traffic.** Cars get faster as your score rises. Every three levels take you through the city, countryside and forest in a shuffled order.
-- **Take a hit** without protection and you lose a heart. You return to the start of the same map with three seconds of immunity. Collected bubbles stay gone.
-- **Lose your last heart** and the run ends. Choose **Try again** for a fresh map. Your browser keeps your best score.
+- **Classic** counts rounds won. Cross eight roads to reach the checkered line and earn a point. Traffic gets faster as your score rises. Every three rounds take you through the city, countryside and forest in a shuffled order. A hit sends you back to the start of the round.
+- **Unlimited Road** tracks the farthest row you reach. Every eight roads, you enter a new setting without stopping. The city, countryside and forest follow the same shuffle as Classic. Traffic runs at 50% of Classic’s maximum pace. Every attempt starts with five hearts and level 1 skills. After a hit, you return to the safe strip before that street. Retracing your steps earns no extra distance.
+- **In both modes**, a hit costs one heart. You get three seconds of immunity when you respawn. Collected bubbles stay gone. Lose your last heart and the run ends. Choose **Try again** for a fresh map in the same mode. Your browser keeps a separate best for each mode.
 
 ## <img src="docs/readme/title-up.png" width="42" align="absmiddle" alt="">Controls
 
@@ -42,26 +41,70 @@ Combine directions to move diagonally. Release a camera drag to face forward aga
 
 **Jump** two lanes with a tap. Keep holding to **fly** forward at the top of the jump. You can steer sideways in midair. Release to land and save the time left beside the wings.
 
-Each flight lasts up to three seconds, even if you collect a Fly Boost in midair. You can still jump with an empty flight meter.
+Each flight lasts up to three seconds at level 1. Collecting Fly Boost in midair saves the extra time for your next jump. You can still jump with an empty flight meter.
 
-**Dash** three lanes for one charge. Try again during the three-second cooldown and the game shows how long to wait. With no charges left, you’ll see **Out of dashes!**
+**Dash** three lanes for one charge. The cooldown starts at three seconds and gets shorter with upgrades. With no charges left, you’ll see **Out of dashes!**
 
 Dash charges and flight time carry over between levels and after a hit. Only their matching bubbles refill them.
 
 ## <img src="docs/readme/title-heart.png" width="42" align="absmiddle" alt="">Power bubbles
 
-Every level has **at least one bubble**. Look to either side of the center line in traffic. The odds below apply to each level. Each type can appear once, on its own road.
+Every group of eight roads has **at least one bubble**. Look to either side of the center line in traffic. The table shows the odds and effects before upgrades. Each type can appear once per group, on its own road.
 
 | Bubble | Odds | Effect |
 | --- | ---: | --- |
 | <img src="docs/readme/dash.png" width="26" align="absmiddle" alt=""> **Dash** | 80% | Gain one dash, up to five. |
 | <img src="docs/readme/slow.png" width="26" align="absmiddle" alt=""> **Slow Traffic** | 60% | Slow vehicles by 30% for five seconds. You keep your speed. |
-| <img src="docs/readme/armor.png" width="26" align="absmiddle" alt=""> **Armor** | 40% | Block one hit within ten seconds. |
+| <img src="docs/readme/armor.png" width="26" align="absmiddle" alt=""> **Armor** | 40% | Block one hit within ten seconds. When armor breaks, all lanes on that street clear for three seconds. Other streets stay active. |
 | <img src="docs/readme/flight.png" width="26" align="absmiddle" alt=""> **Fly Boost** | 30% | Refill your flight meter to three seconds. |
+| 🛑 **Stop Sign** | 20% | Block new vehicles on every road for ten seconds. Cars already on the road keep moving and can still hit you. |
 | <img src="docs/readme/immunity.png" width="26" align="absmiddle" alt=""> **Immunity** | 10% | Pass through traffic for three seconds without using armor. |
 | <img src="docs/readme/life.png" width="26" align="absmiddle" alt=""> **Life** | 10% | Gain one heart, up to five. |
 
 You’ll always find Dash, Slow Traffic or both. The game rolls for Life and Immunity independently. Hearts, lightning and wings stay on the road if the matching reserve is full. Pausing freezes active timers.
+
+### Coins and upgrades
+
+Choose **Redeem code** on the main menu, enter a code and select **Redeem**. Capitalization and extra spaces are ignored. You can claim each code once per browser save, even offline. Find unlocked skins in **Shop → Owned**. Clearing site data also clears your claim history.
+
+Look for one spinning gold coin on each street in either mode. Open **Upgrades** on the main menu to see the next benefit and select its price to buy it. Purchases apply from your next Classic run. This browser saves your balance and upgrades immediately, even offline. Clearing site data removes both.
+
+Each power starts at level 1 and reaches level 10. The first upgrade costs 3 coins, and each step costs 2 more. Max Health starts at 5 hearts. Each extra heart costs 5 more coins than the last, starting at 5 coins.
+
+| Upgrade | At level 10 |
+| --- | --- |
+| Max Health | Start each Classic run with 10 hearts and heal up to 10. |
+| Life | Restore up to 4 hearts. Life appears on 28% of levels. |
+| Armor | Block a hit within 19 seconds and clear that street for 4.8 seconds. |
+| Immunity | Pass through cars for 4.8 seconds. Respawn protection stays at 3 seconds. |
+| Dash | Restore up to 4 charges per bubble and wait 2.1 seconds between dashes. |
+| Fly Boost | Start with 4.8 seconds of flight and refill to 4.8 seconds. |
+| Slow Traffic | Slow vehicles by 48% for 9.5 seconds. |
+| Stop Sign | Prevent new vehicles from entering for 19 seconds. |
+
+### Skin shop
+
+Open **Shop** on the main menu to preview the slimes. Classic is free. Buy Sprout for 8 coins, Panda for 12, Peach Cat for 16, Bunny for 22, Honeybee for 25, Frost for 40 or Royal for 60. Select **Equip** after buying to wear a skin in the menu and during play. Use **Owned** to switch between purchased skins for free.
+
+Select **Effects** and tap a slime portrait to preview its death animation and sound for free. Both play whenever you lose a heart, including the last one. Armor blocks and immunity do not trigger them. Each skin in **Effects** has its own sounds for dashing, flying and collecting a power bubble. Hold Jump past the top of the jump to hear the takeoff sound and a soft pulse that continues during flight. Skins with a star also leave trails, release a burst on jumps and landings, and draw a streak during dashes. All skins have the same collision size.
+
+| Skin | Coins | Movement | Death animation |
+| --- | ---: | --- | --- |
+| Blossom | 35 | Drifting pink petals | A flower opens and scatters petals. |
+| Frost | 40 | — | Ice crystals shatter into shards. |
+| Ember | 50 | Orange and gold flames | Flames erupt inside a spreading ring of fire. |
+| Royal | 60 | — | A crown flips into the air with a shower of jewels. |
+| Orbit | 70 | Violet, aqua and gold stars | A black hole pulls in orbiting stars. |
+| Prism | 90 | A six-color rainbow ribbon and sparkles | Rainbow rays and crystals burst outward. |
+| Alice | Code only | Moving leaves a pixel trail, jumps and landings send out twin rings, and dashes fire a railgun beam through electric arcs. | Her mint halo flashes and shatters into spinning fragments. |
+
+Tap Alice on the main menu to hear one of four conversation clips. She also talks after 25–45 seconds on the menu. On December 25 and January 1, the first run after opening the game uses a holiday greeting based on your local date.
+
+Alice has a dedicated voice line for collecting a power bubble. Coins and bubbles left behind because a reserve is full don’t trigger it. She also speaks when dashing, starting flight or losing a heart. She skips the flight line if she’s already speaking. Her three-lane railgun dash destroys vehicles she crosses, including any vehicle at her landing spot. Nearby traffic keeps moving and new vehicles spawn as usual.
+
+Enable **Winner sounds** to hear Alice’s victory line in place of the standard jingle. **Next level** unlocks when she finishes speaking. Selecting it plays her level-up line. If she loses a heart and has hearts left, she respawns after her defeat line finishes. Muting sound or setting **Sound effects** to zero skips both voice delays.
+
+Your browser saves your collection and equipped skin alongside your coins and upgrades, including offline. Clearing site data removes this progress.
 
 ## <img src="docs/readme/title-download.png" width="42" align="absmiddle" alt="">Offline play
 
@@ -70,7 +113,7 @@ The animated taxi appears at startup and when you save an offline copy. It shows
 | Download | Includes | Approx. size |
 | --- | --- | ---: |
 | Startup | Ten 3D models and the sky texture | 6.49 MB |
-| Offline copy | Startup assets, game code, textures, fonts, audio and guide | 19.80 MB |
+| Offline copy | Startup assets, game code, textures, fonts, audio and guide | 20.36 MB |
 
 **Offline mode is off by default.** To save a copy, open a production build over HTTPS or localhost.
 
@@ -79,7 +122,7 @@ The animated taxi appears at startup and when you save an offline copy. It shows
 3. Keep the tab open and stay connected until **Ready offline** appears. Choose **Hide** to return to settings while the download continues.
 4. Bookmark the game. Reopen the same address in the same browser to play offline.
 
-**To free space**, switch offline mode off and review the estimated space you’ll recover. Confirm with **Turn off** to delete the offline files. Your best score and preferences stay saved. **You’ll need internet to reopen the game.** Choosing **Cancel** in either confirmation leaves your storage unchanged.
+**To free space**, switch offline mode off and review the estimated space you’ll recover. Confirm with **Turn off** to delete the offline files. Your coins, upgrades, skins, best score and preferences stay saved. **You’ll need internet to reopen the game.** Choosing **Cancel** in either confirmation leaves your storage unchanged.
 
 ## <img src="docs/readme/title-settings.png" width="42" align="absmiddle" alt="">Sound and graphics
 

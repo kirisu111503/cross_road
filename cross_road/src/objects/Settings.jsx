@@ -113,7 +113,7 @@ function OfflinePanel({ offline }) {
       </p>
       <p>
         Turning it off deletes all offline game files. You’ll need internet to reopen the game.
-        Your best score and settings stay saved.
+        Your coins, upgrades, skins, best score and settings stay saved.
       </p>
       {cleanup ? (
         <button className="pixel" onClick={confirmChange}>Delete offline files</button>
@@ -156,7 +156,7 @@ function OfflinePanel({ offline }) {
                 : <>Deleting the offline files will free about <strong>{space}</strong>.</>}
             </p>
             <p id="offline-confirm-details">
-              You’ll need internet to play again after closing the game. Your best score and settings will stay saved.
+              You’ll need internet to play again after closing the game. Your coins, upgrades, skins, best score and settings will stay saved.
             </p>
           </>
         )}

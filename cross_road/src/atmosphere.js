@@ -72,18 +72,18 @@ function fireflies({ time, day, cover }) {
   return new THREE.Points(
     geometry,
     new THREE.ShaderMaterial({
-      uniforms: { time, day, cover },
+      uniforms: { time, day, cover, forest: { value: 1 } },
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       vertexShader: `
-      uniform float time,day,cover;
+      uniform float time,day,cover,forest;
       varying float glow;
       void main(){
         float phase=position.z+time;
         vec3 drift=vec3(sin(phase*.7),.45*cos(phase),cos(phase*.6));
         vec4 pos=modelViewMatrix*vec4(position+drift,1.);
-        glow=(1.-day)*(1.-smoothstep(.0,.82,cover))*smoothstep(-.8,.9,sin(phase*2.1));
+        glow=forest*(1.-day)*(1.-smoothstep(.0,.82,cover))*smoothstep(-.8,.9,sin(phase*2.1));
         glow*=smoothstep(4.,10.,-pos.z)*(1.-smoothstep(24.,46.,-pos.z));
         gl_PointSize=clamp(320./max(1.,-pos.z),4.,34.);
         gl_Position=projectionMatrix*pos;
@@ -259,10 +259,19 @@ export function createAtmosphere(scene, clouds, sun, ambient, shadow, road) {
     eveningMist: new THREE.Color(0x435679),
   }
   const sunTint = new THREE.Color(),
+    nextTint = new THREE.Color(),
     haze = new THREE.Color()
   const clear = { angle: Math.PI / 2, elevation: 1, daylight: 1, twilight: 0, fog: 0, rain: 0 }
   return (game, camera, preset, weatherEnabled) => {
-    const light = lighting[game?.environment] ?? lighting.City
+    // Blend by camera position so pausing freezes the transition and moving
+    // backwards retraces it. Classic has only one section.
+    const radius = 3
+    const index = game?.sections.findIndex(section => section.end > game.view - radius)
+    const from = game?.sections[index]
+    const to = game?.sections[index + 1]
+    const blend = to ? THREE.MathUtils.smoothstep(game.view - to.origin, -radius, radius) : 0
+    const light = lighting[from?.environment] ?? lighting.City
+    const nextLight = lighting[to?.environment] ?? light
     const {
       angle,
       elevation,
@@ -282,15 +291,21 @@ export function createAtmosphere(scene, clouds, sun, ambient, shadow, road) {
     u.day.value = day
     u.dusk.value = dusk
     u.cover.value = cover
-    insects.visible = preset.fireflies > 0 && game?.environment === 'Forest' && night > 0.01 && cover < 0.82
-    if (insects.visible) insects.geometry.setDrawRange(0, preset.fireflies)
+    const forest = from?.environment === 'Forest' ? 1 - blend : to?.environment === 'Forest' ? blend : 0
+    insects.visible = preset.fireflies > 0 && forest > 0 && night > 0.01 && cover < 0.82
+    if (insects.visible) {
+      const section = from.environment === 'Forest' ? from : to
+      insects.position.z = -section.origin * tile
+      insects.material.uniforms.forest.value = forest
+      insects.geometry.setDrawRange(0, preset.fireflies)
+    }
     const side = Math.cos(angle) * (elevation < 0 ? -1 : 1)
     u.sun.value.set(-0.6 * side, 0.057 * Math.abs(elevation), -1).normalize()
 
     sun.position.set(game ? -12 * Math.cos(angle) : -7, 4 + 8 * Math.abs(elevation), 5)
     sun.color
       .copy(palette.moon)
-      .lerp(sunTint.set(light.sunlight), day)
+      .lerp(sunTint.set(light.sunlight).lerp(nextTint.set(nextLight.sunlight), blend), day)
       .lerp(palette.sunset, dusk)
       .lerp(palette.cloud, cover)
     sun.intensity = (0.86 + 1.19 * day) * (1 - 0.78 * cover)
@@ -301,11 +316,13 @@ export function createAtmosphere(scene, clouds, sun, ambient, shadow, road) {
       .lerp(palette.cool, cover * 0.63)
     ambient.groundColor.set(0xc3dbff).lerp(palette.eveningMist, night)
     ambient.intensity = lerp(1.38, 1.85, day) * (1 - 0.12 * cover * day)
-    scene.fog.color.copy(palette.midnight).lerp(haze.set(light.fog), day).lerp(palette.dusk, dusk)
+    haze.set(light.fog).lerp(nextTint.set(nextLight.fog), blend)
+    scene.fog.color.copy(palette.midnight).lerp(haze, day).lerp(palette.dusk, dusk)
     scene.fog.color.lerp(haze.copy(palette.eveningMist).lerp(palette.mist, day), cover)
     // Keep the nearest lanes legible even on the taller portrait camera.
     scene.fog.near = lerp(18, Math.max(13, camera.position.y + 4), fog)
-    scene.fog.far = lerp(Math.min(light.distance, preset.far - 4), 42, fog + rain * 0.52)
+    const visibility = lerp(light.distance, nextLight.distance, blend)
+    scene.fog.far = lerp(Math.min(visibility, preset.far - 4), 42, fog + rain * 0.52)
     u.horizon.value.copy(scene.fog.color)
     shadow.opacity = 1 - 0.55 * cover - 0.23 * night
     roadSurface.roughness = lerp(originalRoughness, 0.24, rain)

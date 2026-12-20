@@ -1,0 +1,71 @@
+.redeem-panel::backdrop {
+  background: #101932cb;
+}
+.pixel.redeem-panel {
+  display: block;
+  width: min(420px, 94vw);
+  max-height: 94dvh;
+  padding: clamp(16px, 4vmin, 28px);
+  color: white;
+  font-size: clamp(11px, 3vw, 14px);
+  text-align: center;
+  touch-action: pan-y;
+}
+.pixel.redeem-panel:not([open]) {
+  display: none;
+}
+.redeem-panel h2 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65em;
+  color: var(--gold);
+  font-size: 1.35em;
+  text-shadow: 0 3px var(--ink);
+}
+.redeem-panel h2 svg {
+  font-size: 1.55em;
+  filter: drop-shadow(0 3px #b16d23);
+}
+.redeem-panel p {
+  margin: 0.7em auto;
+  font: 500 15px/1.35 system-ui, sans-serif;
+  text-transform: none;
+}
+.redeem-panel input {
+  width: 100%;
+  border: 3px solid #7288b6;
+  border-radius: 6px;
+  background: var(--ink);
+  padding: 0.7em;
+  color: white;
+  font: 600 18px/1.2 monospace;
+  text-align: center;
+  user-select: text;
+}
+.redeem-panel input::placeholder {
+  color: #a2b4d8;
+}
+.redeem-panel input:focus {
+  border-color: #89f5ff;
+  outline: none;
+}
+.redeem-panel [role="status"] {
+  min-height: 2.7em;
+  color: #98ffac;
+}
+.redeem-panel .error {
+  color: #ffb6b6;
+}
+.redeem-panel footer {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 1em;
+}
+.redeem-panel button {
+  min-height: 46px;
+}
+.redeem-panel button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}

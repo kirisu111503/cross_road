@@ -1,7 +1,7 @@
 import * as THREE from 'three'
-import { bound } from './game'
+import { bound, tile } from './game'
 
-export const tile = 3.6
+export { tile }
 const edge = (bound + 0.5) * tile
 const white = 0xfff5dc
 const wood = 0x985834
@@ -91,7 +91,7 @@ function cityFinish({ box, round, rock, lamp }, length) {
   box(0, 0.04, end - 9.95, 18, 0.18, 0.25, 0xf4d17c)
 }
 
-function city(props, scene, building, length, streets, random) {
+function city(props, scene, building, length, streets, random, spawn, finish) {
   const { box, round, rock, lamp } = props
   function apartment(x, z, turns, height = 1) {
     const town = building.clone()
@@ -105,9 +105,9 @@ function city(props, scene, building, length, streets, random) {
     town.position.set(x, 0.46, z)
     scene.add(town)
   }
-  cityFinish(props, length)
+  if (finish) cityFinish(props, length)
   // Behind the spawn line, extend the pavement past the foot of the camera.
-  for (let j = -bound; j <= bound; j++) {
+  for (let j = -bound; spawn && j <= bound; j++) {
     const x = j * tile
     for (let k = 1; k <= 2; k++)
       box(x, -0.11, k * tile, tile - 0.04, 0.22, tile - 0.04, k === 1 ? 0x929bab : 0xa4aeb9)
@@ -116,16 +116,17 @@ function city(props, scene, building, length, streets, random) {
     round(x, 0.78, 2.8, 0.35, 0.16, 0.35, 0xffcc39)
     round(x, 1, 2.8, 0.38, 0.08, 0.38, 0x1b2939)
   }
-  for (let i = -2; i <= 2; i++) {
+  for (let i = -2; finish && i <= 2; i++) {
     if (i === 0) continue // Leave a view of the sky down the avenue.
     apartment(i * 27, -length - 26, i)
   }
+  const blocks = Math.floor(length / 28) + (finish ? 1 : 0)
   for (const sign of [-1, 1]) {
-    for (let i = 0; i <= Math.floor(length / 28); i++) {
+    for (let i = 0; i < blocks; i++) {
       apartment(sign * 45, 4 - i * 28, sign * i, 0.7 + streets[i % streets.length].accent * 0.25)
     }
     // Recessed shop fronts and lit office windows along the avenues.
-    for (let z = 0; z > -length; z -= 12) {
+    for (let z = 0; z > -length + (finish ? 0 : 10); z -= 12) {
       const x = sign * 29
       const h = 9 + random() * 15
       box(x, h / 2, z, 5, h, 10, 0x415679)
@@ -185,40 +186,45 @@ function barn({ box, lamp }, x, z) {
   lamp(x, 5.45, z + 3.13, 1, 0.7, 0.12, 0x355168)
 }
 
-function farm(props, length, random) {
+function farm(props, length, random, spawn, finish) {
   const { box, round, rock, cone } = props
-  box(0, -0.12, 5, 4.5, 0.23, 6.4, 0xeabb76)
-  for (const sign of [-1, 1]) {
-    for (let i = 0; i < 8; i++) {
-      const x = sign * (2.6 + 2 * i)
-      box(x, 0.56, 3.3, 0.25, 1.32, 0.25, wood)
-      for (const h of [0.33, 0.9]) box(x + sign, h, 3.3, 2, 0.16, 0.14, white)
-      round(x + sign * 0.9, 0.67, 4.5, 1.45, 1.7, 1.45, 0xfbbc3a, Math.PI / 2)
-      round(x + sign * 0.9, 0.67, 4.5, 1.48, 0.22, 1.48, 0xc58e35, Math.PI / 2)
+  if (spawn) {
+    box(0, -0.12, 5, 4.5, 0.23, 6.4, 0xeabb76)
+    for (const sign of [-1, 1]) {
+      for (let i = 0; i < 8; i++) {
+        const x = sign * (2.6 + 2 * i)
+        box(x, 0.56, 3.3, 0.25, 1.32, 0.25, wood)
+        for (const h of [0.33, 0.9]) box(x + sign, h, 3.3, 2, 0.16, 0.14, white)
+        round(x + sign * 0.9, 0.67, 4.5, 1.45, 1.7, 1.45, 0xfbbc3a, Math.PI / 2)
+        round(x + sign * 0.9, 0.67, 4.5, 1.48, 0.22, 1.48, 0xc58e35, Math.PI / 2)
+      }
     }
   }
-  for (let i = -3; i <= 3; i++)
+  for (let i = -3; finish && i <= 3; i++)
     rock(18 * i, -4, -length - 34 - random() * 12, 48, 22 + random() * 12, 36, 0x80b653)
   for (const sign of [-1, 1]) {
-    for (let j = 0; j < length + 36; j += 20) rock(sign * 54, -3, -j, 33, 17 + random() * 12, 42, 0x8db447)
-    for (let j = 14; j <= length + 16; j += 39) {
+    for (let j = spawn ? 0 : 18; j < length + (finish ? 36 : -18); j += 20)
+      rock(sign * 54, -3, -j, 33, 17 + random() * 12, 42, 0x8db447)
+    for (let j = 14; j <= length + (finish ? 16 : -5); j += 39) {
       const x = sign * 26
       barn(props, x, -j)
       round(x + sign * 6, 4, -j, 3.5, 8, 3.5, 0xb8b7b2)
       cone(x + sign * 6, 9, -j, 4, 2, 4, 0xad3b3c)
     }
   }
-  barn(props, -7, -length - 11)
-  // A white windmill with four wooden sails at the far end of the fields.
-  const z = -length - 13
-  round(7, 5, z, 3.6, 10, 3.6, white)
-  cone(7, 11, z, 5, 3, 5, 0xc25039)
-  for (let i = 0; i < 4; i++) {
-    const a = 0.5 + (i * Math.PI) / 2
-    box(7 + Math.sin(a) * 2.5, 9 + Math.cos(a) * 2.5, z + 2, 0.22, 5, 0.24, wood, -a)
-    box(7 + Math.sin(a) * 3.75, 9 + Math.cos(a) * 3.75, z + 2.1, 1, 3.9, 0.15, white, -a)
+  if (finish) {
+    barn(props, -7, -length - 11)
+    // A white windmill with four wooden sails at the far end of the fields.
+    const z = -length - 13
+    round(7, 5, z, 3.6, 10, 3.6, white)
+    cone(7, 11, z, 5, 3, 5, 0xc25039)
+    for (let i = 0; i < 4; i++) {
+      const a = 0.5 + (i * Math.PI) / 2
+      box(7 + Math.sin(a) * 2.5, 9 + Math.cos(a) * 2.5, z + 2, 0.22, 5, 0.24, wood, -a)
+      box(7 + Math.sin(a) * 3.75, 9 + Math.cos(a) * 3.75, z + 2.1, 1, 3.9, 0.15, white, -a)
+    }
+    rock(7, 9, z + 2.3, 1.3, 1.3, 1, wood)
   }
-  rock(7, 9, z + 2.3, 1.3, 1.3, 1, wood)
   return (row, depth, accent) => {
     const z = -(row + (depth - 1) / 2) * tile
     const size = depth * tile
@@ -262,7 +268,7 @@ function farm(props, length, random) {
   }
 }
 
-function forest({ box, rock, cone, round }, length, random) {
+function forest({ box, rock, cone, round }, length, random, spawn, finish) {
   function pine(x, z, h) {
     round(x, h * 0.18, z, 0.54, h * 0.36, 0.54, 0x653f32)
     for (let i = 0; i < 3; i++) {
@@ -270,17 +276,20 @@ function forest({ box, rock, cone, round }, length, random) {
       cone(x, h * (0.425 + 0.175 * i), z, w, h * 0.5, w, [0x104d48, 0x126950, 0x2f905e][i])
     }
   }
-  for (let i = 0; i < 26; i++) pine((random() - 0.5) * 65, -length - 5 - random() * 14, 7 + random() * 13)
+  for (let i = 0; finish && i < 26; i++) pine((random() - 0.5) * 65, -length - 5 - random() * 14, 7 + random() * 13)
   for (const sign of [-1, 1]) {
-    for (let j = -7; j < length + 24; j += 3.1) pine(sign * (28 + random() * 10), -j, 8 + random() * 13)
-    for (let j = 0; j < 7; j++) {
+    for (let j = spawn ? -7 : 3; j < length + (finish ? 24 : -4); j += 3.1)
+      pine(sign * (28 + random() * 10), -j, 8 + random() * 13)
+    for (let j = 0; spawn && j < 7; j++) {
       const x = sign * (3.35 + 2.3 * j)
       pine(x, 3.8, 2.1 + random() * 0.48)
       rock(x - sign * 0.9, 0.26, 3, 1.1, 0.83, 1.25, 0x658a79)
     }
   }
-  box(0, -0.12, 5, 3.8, 0.23, 6.4, 0x996446)
-  for (let i = 0; i < 4; i++) rock(i % 2 ? 0.44 : -0.44, 0.002, 2.7 + i * 1.8, 2.7, 0.1, 1.92, 0xb6b69a)
+  if (spawn) {
+    box(0, -0.12, 5, 3.8, 0.23, 6.4, 0x996446)
+    for (let i = 0; i < 4; i++) rock(i % 2 ? 0.44 : -0.44, 0.002, 2.7 + i * 1.8, 2.7, 0.1, 1.92, 0xb6b69a)
+  }
   return (row, depth, accent) => {
     const z = -(row + (depth - 1) / 2) * tile
     for (const sign of [-1, 1]) {
@@ -313,25 +322,30 @@ function forest({ box, rock, cone, round }, length, random) {
   }
 }
 
-export function buildLandscape(scene, game, road, tunnel, building) {
+export function buildLandscape(scene, game, section, road, tunnel, building) {
   const props = shapes()
   const { box } = props
-  const { streets, finish, environment } = game
-  const length = finish * tile
+  const { environment, streets, origin, end } = section
+  const spawn = origin === 0
+  const finish = end === game.finish
+  const length = (end - origin) * tile
   const urban = environment === 'City'
-  let seed = game.scenerySeed
+  let seed = section.scenerySeed
   function random() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     return seed / 4294967296
   }
-  box(0, -0.31, -length / 2, 160, 0.5, length + 110, lighting[environment].ground)
+  const behind = spawn ? 55 : tile / 2
+  const ahead = finish ? 55 : -tile / 2
+  box(0, -0.31, (behind - length - ahead) / 2, 160, 0.5, length + behind + ahead, lighting[environment].ground)
   const safeArea = urban
-    ? city(props, scene, building, length, streets, random)
+    ? city(props, scene, building, length, streets, random, spawn, finish)
     : environment === 'Forest'
-      ? forest(props, length, random)
-      : farm(props, length, random)
+      ? forest(props, length, random, spawn, finish)
+      : farm(props, length, random, spawn, finish)
   safeArea(0, 1, 0, true)
-  for (const { start, count, rest, trees, accent } of streets) {
+  for (const { start: absoluteStart, count, rest, trees, accent } of streets) {
+    const start = absoluteStart - origin
     const middle = -(start + (count - 1) / 2) * tile
     const street = road.clone()
     street.scale.set(86 / 254, 0.025, (tile * count) / 127)
@@ -360,12 +374,19 @@ export function buildLandscape(scene, game, road, tunnel, building) {
         box(crossing + k * 0.86, 0.043, middle, 0.48, 0.015, count * tile - 0.8, 0xe1e6e6)
     }
     // Reserve the last strip for the checkered line and flags, without props.
-    if (start + count === finish) {
+    if (absoluteStart + count === game.finish) {
       box(0, -0.11, -length, edge * 2, 0.22, tile, urban ? 0xd7d9df : lighting[environment].ground)
-    } else {
+    } else if (absoluteStart + count !== end) {
       safeArea(start + count, rest, accent, trees)
     }
   }
+  if (finish) finishLine(box, length)
+  const generated = props.finish()
+  scene.add(generated)
+  return generated
+}
+
+function finishLine(box, length) {
   for (let j = 0; j < 54; j++)
     for (let k = 0; k < 3; k++)
       box(
@@ -381,7 +402,4 @@ export function buildLandscape(scene, game, road, tunnel, building) {
     box(sign * edge, 2, -length, 0.18, 4, 0.18, 0x244261)
     box(sign * (edge - 0.68), 3.6, -length, 1.4, 0.8, 0.15, 0xe3425a)
   }
-  const generated = props.finish()
-  scene.add(generated)
-  return generated
 }
