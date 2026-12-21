@@ -1731,6 +1731,19 @@ test('a shield does not block scoring or transfer into the next level', () => {
 })
 
 for (const [month, map] of [[9, 'Haunted Hill'], [11, 'Snow Village']]) {
+  test(`${map} opens both modes on the first day of its season without repeating on retry`, (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: new Date(2028, month, 1) })
+    for (const mode of ['classic', 'unlimited']) {
+      const first = newRun({}, null, 'classic', mode, () => 0)
+      assert.equal(first.environment, map)
+      assert.equal(first.remaining.filter(name => name === map).length, 1)
+      const retry = newRun({}, first.environment, 'classic', mode, () => 0.99)
+      assert.notEqual(retry.environment, map)
+    }
+    t.mock.timers.setTime(new Date(2028, month, 2).getTime())
+    assert.equal(newGame(0, lives, () => 0).environment, 'City')
+  })
+
   test(`${map} has twice the share of every other map in both modes`, (t) => {
     t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, month, 12, 12) })
     const random = seeded(221)
@@ -1760,13 +1773,13 @@ for (const [month, map] of [[9, 'Haunted Hill'], [11, 'Snow Village']]) {
   })
 }
 
-test('Haunted Hill follows local October dates and opens the run on Halloween', (t) => {
+test('Haunted Hill opens on October 1 and Halloween and stays in rotation through November', (t) => {
   const clock = t.mock.timers
   clock.enable({ apis: ['Date'], now: new Date(2028, 8, 30, 23, 59, 59) })
   const g = newGame()
   assert.ok(![g.environment, ...g.remaining].includes('Haunted Hill'))
   clock.tick(1000)
-  const october = newGame(1, lives, () => 0.99, g)
+  const october = newGame(1, lives, () => 0, g)
   assert.equal(october.environment, 'Haunted Hill')
   clock.setTime(new Date(2028, 9, 31, 23, 59, 59).getTime())
   for (const mode of ['classic', 'unlimited']) {
@@ -1776,7 +1789,9 @@ test('Haunted Hill follows local October dates and opens the run on Halloween', 
   }
   clock.tick(1000)
   const november = newGame(2, lives, () => 0.99, october)
-  assert.deepEqual([november.environment, ...november.remaining].sort(), ['City', 'Countryside', 'Forest'])
+  assert.deepEqual([november.environment, ...november.remaining].sort(), october.remaining.slice().sort())
+  assert.ok(november.remaining.includes('Haunted Hill'))
+  assert.equal(newGame(0, lives, () => 0).environment, 'City')
 })
 
 test('December opening maps are weighted, with a guaranteed Snow Village start on Christmas', (t) => {
@@ -1800,22 +1815,24 @@ test('December opening maps are weighted, with a guaranteed Snow Village start o
   assert.ok(mix.wind > 0)
 })
 
-test('Snow Village enters the pool on December 1 and leaves it on January 1 at local midnight', (t) => {
+test('Snow Village replaces Haunted Hill on December 1 and leaves on January 1 at local midnight', (t) => {
   const clock = t.mock.timers
   clock.enable({ apis: ['Date'], now: new Date(2028, 10, 30, 23, 59, 59) })
   const random = seeded(843)
   let g = newGame(0, lives, random)
+  assert.equal(g.seasonal, 'Haunted Hill')
   assert.ok(![g.environment, ...g.remaining].includes('Snow Village'))
   clock.tick(1000)
-  g = newGame(1, lives, () => 0.99, g)
+  g = newGame(1, lives, () => 0, g)
   assert.equal(g.environment, 'Snow Village')
+  assert.ok(!g.remaining.includes('Haunted Hill'))
   clock.setTime(new Date(2028, 11, 31, 23, 59, 59).getTime())
   g = newGame(2, lives, random, g)
   assert.notEqual(g.environment, 'Snow Village')
   assert.ok(g.remaining.includes('Snow Village'))
   clock.tick(1000)
   g = newGame(3, lives, random, g)
-  assert.ok(![g.environment, ...g.remaining].includes('Snow Village'))
+  assert.deepEqual([g.environment, ...g.remaining].sort(), ['City', 'Countryside', 'Forest'])
   const unlimited = newRun({}, null, 'classic', 'unlimited', random)
   for (let i = 0; i < 15; i++) {
     assert.ok(unlimited.sections.every(s => s.environment !== 'Snow Village'))
@@ -1825,7 +1842,7 @@ test('Snow Village enters the pool on December 1 and leaves it on January 1 at l
 })
 
 test('every trio visits all three environments and adjacent levels always differ', (t) => {
-  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 10, 24, 12) })
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 8, 24, 12) })
   const random = seeded(98)
   let previous = null
   for (let batch = 0; batch < 30; batch++) {

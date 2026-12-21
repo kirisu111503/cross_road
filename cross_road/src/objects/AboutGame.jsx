@@ -50,7 +50,7 @@ export default function AboutGame() {
             </div>
             {seasonal && (
               <p>
-                {seasonal} appears twice as often as each other map in {seasonal === hauntedHill ? 'October' : 'December'}.
+                {seasonal} appears twice as often as each other map in {seasonal === hauntedHill ? 'October and November' : 'December'}.
                 {seasonal !== hauntedHill && ' Turn on Weather effects to see the snow fall.'}
               </p>
             )}

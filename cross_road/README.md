@@ -85,7 +85,7 @@ Scene.jsx
 - **Graphics** starts on High with shadows and weather enabled, no gameplay FPS cap and the FPS counter hidden. The menu caps rendering at 30 FPS. Lower presets reduce 3D resolution, view distance and particle counts while keeping the interface sharp.
 - **Audio** starts at 35% music, 70% ambience and 60% effects. Winner sounds are off.
 - **Weather** starts at a random time of day. A full cycle takes 90 seconds. Clear skies, rain and fog rotate every 16–26 seconds with four-second transitions. The forecast has its own random sequence so it cannot alter traffic layouts.
-- **Seasonal maps** use a five-map shuffle with two slots for Haunted Hill in October or Snow Village in December and one each for City, Countryside and Forest. Each newly generated round or section checks the local date. Entering or leaving a seasonal month resets the shuffle and preserves generated streets. The seasonal map opens the first run on October 31 and December 25.
+- **Seasonal maps** use a five-map shuffle with two slots for Haunted Hill in October and November or Snow Village in December and one each for City, Countryside and Forest. Each new round or section checks the local date. The shuffle resets on October 1, December 1 and January 1, preserving generated streets. Haunted Hill opens the season on October 1 and Snow Village takes over on December 1. Each also opens the first run on its holiday, October 31 or December 25.
 
 </details>
 

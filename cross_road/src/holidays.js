@@ -7,9 +7,14 @@ export function isChristmas(date = new Date()) {
 }
 
 export function seasonalMap(date = new Date()) {
-  if (date.getMonth() === 9) return hauntedHill
-  if (date.getMonth() === 11) return snowVillage
+  const month = date.getMonth()
+  if (month === 9 || month === 10) return hauntedHill
+  if (month === 11) return snowVillage
   return null
+}
+
+export function isSeasonStart(date) {
+  return date.getDate() === 1 && (date.getMonth() === 9 || date.getMonth() === 11)
 }
 
 export function isMapHoliday(date) {

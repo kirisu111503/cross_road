@@ -1,7 +1,7 @@
 import { advanceWeather, newWeather } from './weather.js'
 import { collectPickups, maxDashes, placeBubbles, placeCoins } from './powers.js'
 import { startingHearts, statsFor } from './upgrades.js'
-import { isMapHoliday, seasonalMap } from './holidays.js'
+import { isMapHoliday, isSeasonStart, seasonalMap } from './holidays.js'
 
 export const roads = 8
 export const lives = startingHearts
@@ -106,10 +106,12 @@ function chooseEnvironment(previous, random) {
   const seasonal = seasonalMap(today)
   const available = seasonal ? [...environments, seasonal, seasonal] : environments
   const pool = previous?.seasonal === seasonal && previous.remaining?.length ? previous.remaining : available
-  const holidayStart = isMapHoliday(today) && !previous?.remaining && previous?.environment !== seasonal
+  const seasonStart = isSeasonStart(today) && previous?.seasonal !== seasonal
+  const holidayStart = isMapHoliday(today) && !previous?.remaining
+  const openWithSeasonal = (seasonStart || holidayStart) && previous?.environment !== seasonal
   // Reserve the last ordinary map to separate two seasonal slots.
   const seasonalSlots = pool.filter(name => name === seasonal).length
-  const choices = holidayStart || seasonalSlots > pool.length / 2
+  const choices = openWithSeasonal || seasonalSlots > pool.length / 2
     ? [seasonal]
     : pool.filter(name => name !== previous?.environment)
   const environment = choices[Math.floor(random() * choices.length)]
