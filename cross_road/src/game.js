@@ -1,6 +1,7 @@
 import { advanceWeather, newWeather } from './weather.js'
 import { collectPickups, maxDashes, placeBubbles, placeCoins } from './powers.js'
 import { startingHearts, statsFor } from './upgrades.js'
+import { isMapHoliday, seasonalMap } from './holidays.js'
 
 export const roads = 8
 export const lives = startingHearts
@@ -99,16 +100,27 @@ function extendRoad(g) {
   setSections(g, sections)
 }
 
-// Visit each setting once per group of three. Avoid repeats at group boundaries too.
+// Change the shuffle at the start or end of an event, keeping existing streets intact.
 function chooseEnvironment(previous, random) {
-  const pool = previous?.remaining?.length ? previous.remaining : environments
-  const choices = pool.filter((name) => name !== previous?.environment)
+  const today = new Date()
+  const seasonal = seasonalMap(today)
+  const available = seasonal ? [...environments, seasonal, seasonal] : environments
+  const pool = previous?.seasonal === seasonal && previous.remaining?.length ? previous.remaining : available
+  const holidayStart = isMapHoliday(today) && !previous?.remaining && previous?.environment !== seasonal
+  // Reserve the last ordinary map to separate two seasonal slots.
+  const seasonalSlots = pool.filter(name => name === seasonal).length
+  const choices = holidayStart || seasonalSlots > pool.length / 2
+    ? [seasonal]
+    : pool.filter(name => name !== previous?.environment)
   const environment = choices[Math.floor(random() * choices.length)]
-  return { environment, remaining: pool.filter((name) => name !== environment) }
+  const remaining = [...pool]
+  remaining.splice(remaining.indexOf(environment), 1)
+  return { seasonal, environment, remaining }
 }
 
 function stopInput(game) {
   game.held.clear()
+  game.stick = null
   game.taps = 0
   game.vx = game.vy = 0
   game.queued = null
@@ -171,6 +183,7 @@ export function newGame(score = 0, hearts = lives, random = Math.random, previou
     immunity: previous?.bubbleProtection ? previous.immunity : 0,
     bubbleProtection: previous?.bubbleProtection ?? false,
     finish: unlimited ? Infinity : section.end,
+    seasonal: section.seasonal,
     environment: section.environment,
     remaining: section.remaining,
     held: new Map(),
@@ -212,14 +225,27 @@ export function pause(game) {
   stopInput(game)
 }
 
+// Input is relative to the thumb's travel radius, with positive Y forward.
+export function moveStick(game, x, y) {
+  if (game.state !== 'running' || game.hit || game.waitingToRespawn) return
+  const length = Math.hypot(x, y)
+  const deadZone = 0.14
+  if (length <= deadZone) {
+    game.stick = null
+    return
+  }
+  const scale = Math.min(1, (length - deadZone) / (1 - deadZone)) / length
+  game.stick = { x: x * scale, y: y * scale }
+}
+
 function steer(g, dt) {
   let input = g.taps
   g.taps = 0
   for (const direction of g.held.values()) input |= direction
-  const x = Number(!!(input & directions.right)) - Number(!!(input & directions.left))
-  const y = Number(!!(input & directions.up)) - Number(!!(input & directions.down))
+  const x = Number(!!(input & directions.right)) - Number(!!(input & directions.left)) + (g.stick?.x ?? 0)
+  const y = Number(!!(input & directions.up)) - Number(!!(input & directions.down)) + (g.stick?.y ?? 0)
   const length = Math.hypot(x, y)
-  const speed = moveSpeed / (length || 1)
+  const speed = moveSpeed / Math.max(1, length)
   const response = 1 - Math.exp(-dt * (length ? 20 : 34))
   g.vx += (x * speed - g.vx) * response
   g.vy += (y * speed - g.vy) * response
@@ -390,6 +416,7 @@ export function step(g, dt, onPickup, holdRespawn = false) {
     extendRoad(g)
     // The safe row after road eight belongs to the next section.
     const section = g.sections.find(section => g.y < section.end)
+    g.seasonal = section.seasonal
     g.environment = section.environment
     g.remaining = section.remaining
   }

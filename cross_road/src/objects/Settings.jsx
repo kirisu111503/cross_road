@@ -5,6 +5,8 @@ import { defaults, gainFor } from '../volumes'
 import { defaultGraphics, fpsLimits, presets } from '../preferences'
 import { offlineFileSize } from '../useOfflineGame'
 import { Icon } from './Controls'
+import TouchControls from './TouchControls'
+import { defaultTouch } from '../touchLayout'
 import './Settings.css'
 
 const channels = {
@@ -195,7 +197,11 @@ export default function Settings({
   const sample = useRef(null)
   const [active, setActive] = useState(null)
   const [section, setSection] = useState(initialSection)
+  const [editing, setEditing] = useState(false)
   const graphics = section === 'Graphics'
+  const controls = section === 'Controls'
+  const joystick = options.touch.style !== 'arrows'
+  const floating = options.touch.style === 'floating'
 
   useEffect(() => {
     const panel = dialog.current
@@ -233,126 +239,181 @@ export default function Settings({
 
   return (
     <dialog
-      className="settings pixel"
+      className={editing ? 'layout-editor' : 'settings pixel'}
       ref={dialog}
       aria-labelledby="settings-title"
       onKeyDown={(event) => event.stopPropagation()}
       onCancel={(event) => {
         event.preventDefault()
-        close()
+        if (editing) setEditing(false)
+        else close()
       }}
     >
-      <h2 id="settings-title">
-        <Icon name="settings" />
-        Settings
-      </h2>
-      <div className="settings-sections" role="group" aria-label="Settings category">
-        {Object.entries({ Sound: 'sound', Graphics: 'display', Offline: 'download' }).map(([name, icon]) => (
-          <button
-            key={name}
-            className="pixel"
-            aria-pressed={section === name}
-            onClick={() => {
-              stop()
-              setSection(name)
-            }}
-          >
-            <Icon name={icon} />
-            {name}
-          </button>
-        ))}
-      </div>
-      {section === 'Offline' ? (
-        <OfflinePanel offline={offline} />
-      ) : graphics ? (
-        <div className="graphics-panel">
-          <h3>Graphics quality</h3>
-          <div role="group" aria-label="Graphics quality" className="quality-options">
-            {Object.keys(presets).map((quality) => (
-              <button
-                key={quality}
-                className="pixel"
-                aria-pressed={quality === options.quality}
-                onClick={() => changeOptions({ quality })}
-              >
-                {quality}
-              </button>
-            ))}
-          </div>
-          <p>{descriptions[options.quality]}</p>
-          <h3>FPS limit</h3>
-          <div role="group" aria-label="FPS limit" className="quality-options fps-options">
-            {fpsLimits.map((limit) => (
-              <button
-                key={limit}
-                className="pixel"
-                aria-pressed={limit === options.fpsLimit}
-                onClick={() => changeOptions({ fpsLimit: limit })}
-              >
-                {limit || 'Unlimited'}
-              </button>
-            ))}
-          </div>
-          {switchButton('FPS counter', 'fps', options.showFps, () =>
-            changeOptions({ showFps: !options.showFps }),
-          )}
-          {switchButton('Shadows', 'shadow', options.shadows, () =>
-            changeOptions({ shadows: !options.shadows }),
-          )}
-          {switchButton('Weather effects', 'rain', options.weather, () =>
-            changeOptions({ weather: !options.weather }),
-          )}
-          <p>Controls rain, fog and rain sounds. Day and night keep cycling.</p>
-        </div>
+      {editing ? (
+        <TouchControls
+          touch={options.touch}
+          cancel={() => setEditing(false)}
+          save={touch => {
+            changeOptions({ touch })
+            setEditing(false)
+          }}
+        />
       ) : (
-        <div className="sound-panel">
-          {switchButton('Mute all', muted ? 'muted' : 'sound', muted, () => {
-            stop()
-            toggle()
-          })}
-          {Object.entries(channels).map(([channel, label]) => (
-            <div className="channel" key={channel}>
-              <label htmlFor={channel}>{label}</label>
-              <span>{volumes[channel]}%</span>
+        <>
+          <h2 id="settings-title">
+            <Icon name="settings" />
+            Settings
+          </h2>
+          <div className="settings-sections" role="group" aria-label="Settings category">
+            {Object.entries({ Sound: 'sound', Graphics: 'display', Controls: 'gamepad', Offline: 'download' }).map(([name, icon]) => (
               <button
-                className="pixel listen"
-                aria-label={(active === channel ? 'Stop ' : 'Preview ') + label.toLowerCase()}
-                disabled={muted}
-                onClick={() => listen(channel)}
+                key={name}
+                className="pixel"
+                aria-pressed={section === name}
+                onClick={() => {
+                  stop()
+                  setSection(name)
+                }}
               >
-                <Icon name={active === channel ? 'stop' : 'play'} />
+                <Icon name={icon} />
+                {name}
               </button>
-              <input
-                type="range"
-                id={channel}
-                min="0"
-                max="100"
-                value={volumes[channel]}
-                aria-valuetext={volumes[channel] + '%'}
-                style={{ '--level': volumes[channel] + '%' }}
-                onChange={(event) => adjust({ ...volumes, [channel]: event.target.valueAsNumber })}
-              />
+            ))}
+          </div>
+          {section === 'Offline' ? (
+            <OfflinePanel offline={offline} />
+          ) : controls ? (
+            <div className="graphics-panel touch-panel">
+              <h3>Mobile controls</h3>
+              <div className="quality-options" role="group" aria-label="Movement style">
+                {['arrows', 'joystick'].map(style => (
+                  <button
+                    key={style}
+                    className="pixel"
+                    aria-pressed={style === 'joystick' ? joystick : !joystick}
+                    onClick={() => {
+                      if (style === 'joystick' && joystick) return
+                      changeOptions({ touch: { ...options.touch, style } })
+                    }}
+                  >
+                    {style === 'arrows' ? 'Arrows' : 'Joystick'}
+                  </button>
+                ))}
+              </div>
+              {joystick && (
+                <div className="quality-options" role="group" aria-label="Joystick position">
+                  <button className="pixel" aria-pressed={!floating}
+                    onClick={() => changeOptions({ touch: { ...options.touch, style: 'joystick' } })}>
+                    Fixed
+                  </button>
+                  <button className="pixel" aria-pressed={floating}
+                    onClick={() => changeOptions({ touch: { ...options.touch, style: 'floating' } })}>
+                    Floating
+                  </button>
+                </div>
+              )}
+              <p>{!joystick ? 'Hold two arrows to move diagonally.'
+                : floating ? 'Touch anywhere on the road to place the joystick. Drag to steer, lift to hide. Drag a second finger to look around.'
+                : 'The joystick stays in its saved position. Push farther to move faster.'}</p>
+              <button className="pixel" onClick={() => setEditing(true)}><Icon name="gamepad" /> Edit layout</button>
+              <p>Tap a control to adjust its size and opacity. {floating ? 'Drag Jump and Dash to move them.' : 'Drag to move it.'} Portrait and landscape save separately.</p>
             </div>
-          ))}
-          {switchButton('Winner sounds', 'trophy', options.winnerSounds, () =>
-            changeOptions({ winnerSounds: !options.winnerSounds }),
+          ) : graphics ? (
+            <div className="graphics-panel">
+              <h3>Graphics quality</h3>
+              <div role="group" aria-label="Graphics quality" className="quality-options">
+                {Object.keys(presets).map((quality) => (
+                  <button
+                    key={quality}
+                    className="pixel"
+                    aria-pressed={quality === options.quality}
+                    onClick={() => changeOptions({ quality })}
+                  >
+                    {quality}
+                  </button>
+                ))}
+              </div>
+              <p>{descriptions[options.quality]}</p>
+              <h3>FPS limit</h3>
+              <div role="group" aria-label="FPS limit" className="quality-options fps-options">
+                {fpsLimits.map((limit) => (
+                  <button
+                    key={limit}
+                    className="pixel"
+                    aria-pressed={limit === options.fpsLimit}
+                    onClick={() => changeOptions({ fpsLimit: limit })}
+                  >
+                    {limit || 'Unlimited'}
+                  </button>
+                ))}
+              </div>
+              {switchButton('FPS counter', 'fps', options.showFps, () =>
+                changeOptions({ showFps: !options.showFps }),
+              )}
+              {switchButton('Shadows', 'shadow', options.shadows, () =>
+                changeOptions({ shadows: !options.shadows }),
+              )}
+              {switchButton('Weather effects', 'rain', options.weather, () =>
+                changeOptions({ weather: !options.weather }),
+              )}
+              <p>Controls rain, snow, fog and rain sounds. Day and night keep cycling.</p>
+            </div>
+          ) : (
+            <div className="sound-panel">
+              {switchButton('Mute all', muted ? 'muted' : 'sound', muted, () => {
+                stop()
+                toggle()
+              })}
+              {Object.entries(channels).map(([channel, label]) => (
+                <div className="channel" key={channel}>
+                  <label htmlFor={channel}>{label}</label>
+                  <span>{volumes[channel]}%</span>
+                  <button
+                    className="pixel listen"
+                    aria-label={(active === channel ? 'Stop ' : 'Preview ') + label.toLowerCase()}
+                    disabled={muted}
+                    onClick={() => listen(channel)}
+                  >
+                    <Icon name={active === channel ? 'stop' : 'play'} />
+                  </button>
+                  <input
+                    className="pixel-slider"
+                    type="range"
+                    id={channel}
+                    min="0"
+                    max="100"
+                    value={volumes[channel]}
+                    aria-valuetext={volumes[channel] + '%'}
+                    style={{ '--level': volumes[channel] + '%' }}
+                    onChange={(event) => adjust({ ...volumes, [channel]: event.target.valueAsNumber })}
+                  />
+                </div>
+              ))}
+              {switchButton('Winner sounds', 'trophy', options.winnerSounds, () =>
+                changeOptions({ winnerSounds: !options.winnerSounds }),
+              )}
+            </div>
           )}
-        </div>
+          {saveFailed && <p role="status">Browser storage unavailable. Changes last until you reload.</p>}
+          <div className="settings-buttons">
+            {section !== 'Offline' && (
+              <button
+                className="pixel"
+                onClick={() => {
+                  if (controls) changeOptions({ touch: defaultTouch })
+                  else if (graphics) changeOptions(defaultGraphics)
+                  else adjust(defaults)
+                }}
+              >
+                {controls ? 'Reset controls' : graphics ? 'Reset graphics' : 'Reset levels'}
+              </button>
+            )}
+            <button className="pixel primary" onClick={close}>
+              Done
+            </button>
+          </div>
+        </>
       )}
-      {saveFailed && <p role="status">Browser storage unavailable. Changes last until you reload.</p>}
-      <div className="settings-buttons">
-        {section !== 'Offline' && (
-          <button
-            className="pixel"
-            onClick={() => (graphics ? changeOptions(defaultGraphics) : adjust(defaults))}
-          >
-            {graphics ? 'Reset graphics' : 'Reset levels'}
-          </button>
-        )}
-        <button className="pixel primary" onClick={close}>
-          Done
-        </button>
-      </div>
     </dialog>
   )
 }

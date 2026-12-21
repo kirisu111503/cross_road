@@ -1,3 +1,5 @@
+import { readTouch } from './touchLayout.js'
+
 export const fpsLimits = [30, 60, 120, 0] // Zero leaves pacing to requestAnimationFrame.
 export const defaultGraphics = { quality: 'High', shadows: true, weather: true, fpsLimit: 0, showFps: false }
 
@@ -40,9 +42,10 @@ export function pixelRatio(preset, width, height, deviceRatio) {
 }
 
 export function parsePreferences(json) {
-  const settings = { ...defaultGraphics, winnerSounds: false }
+  const settings = { ...defaultGraphics, winnerSounds: false, touch: readTouch() }
   try {
     const saved = JSON.parse(json)
+    if (saved?.touch) settings.touch = readTouch(saved.touch)
     if (Object.keys(presets).includes(saved?.quality)) settings.quality = saved.quality
     if (fpsLimits.includes(saved?.fpsLimit)) settings.fpsLimit = saved.fpsLimit
     for (const key of ['shadows', 'weather', 'winnerSounds', 'showFps']) {

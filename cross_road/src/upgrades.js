@@ -2,7 +2,7 @@ import { readSkins } from './skins.js'
 
 export const maxLevel = 10
 export const startingHearts = 5
-export const upgradeNames = {
+export const upgradeNames = Object.freeze({
   health: 'Max health',
   life: 'Life',
   armor: 'Armor',
@@ -11,7 +11,7 @@ export const upgradeNames = {
   flight: 'Fly Boost',
   slow: 'Slow Traffic',
   stop: 'Stop Sign',
-}
+})
 
 function normalizeLevels(saved) {
   const levels = {}
@@ -43,7 +43,7 @@ export function parseProgress(json, oldCoins) {
 
 export function upgradeCost(type, level) {
   if (!Object.hasOwn(upgradeNames, type) || level >= maxLevel) return null
-  return type === 'health' ? (level - startingHearts + 1) * 5 : 3 + (level - 1) * 2
+  return type === 'health' ? (level - startingHearts + 1) * 20 : 12 + (level - 1) * 8
 }
 
 export function purchase(progress, type) {

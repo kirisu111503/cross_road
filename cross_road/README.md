@@ -39,7 +39,7 @@ Package versions below come from [package-lock.json](package-lock.json). Tests a
 | 3D | Three.js 0.171.0, WebGL 2 | Load GLB models and draw traffic, scenery and effects |
 | 2D | Canvas 2D, SVG, CSS, Press Start 2P 5.3.1 | Draw the logo, loading art, icons and pixel text |
 | Audio | Web Audio API, HTML audio | Generate ambience and play music and effects |
-| Data | Web Storage, Service Worker API, Cache Storage | Save coins, scores, settings and offline files |
+| Data | IndexedDB, Web Crypto, Web Storage, Service Worker API, Cache Storage | Save progress, scores, settings and offline files |
 | Build | Vite 6.0.6, React plugin 4.3.4 | Serve the app, split bundles and build the worker |
 | Tests | Node.js test runner, ESLint 9.15.0 | Test game logic and lint JS and JSX |
 
@@ -85,6 +85,7 @@ Scene.jsx
 - **Graphics** starts on High with shadows and weather enabled, no gameplay FPS cap and the FPS counter hidden. The menu caps rendering at 30 FPS. Lower presets reduce 3D resolution, view distance and particle counts while keeping the interface sharp.
 - **Audio** starts at 35% music, 70% ambience and 60% effects. Winner sounds are off.
 - **Weather** starts at a random time of day. A full cycle takes 90 seconds. Clear skies, rain and fog rotate every 16–26 seconds with four-second transitions. The forecast has its own random sequence so it cannot alter traffic layouts.
+- **Seasonal maps** use a five-map shuffle with two slots for Haunted Hill in October or Snow Village in December and one each for City, Countryside and Forest. Each newly generated round or section checks the local date. Entering or leaving a seasonal month resets the shuffle and preserves generated streets. The seasonal map opens the first run on October 31 and December 25.
 
 </details>
 
@@ -116,17 +117,24 @@ Both downloads use [LoadingScreen.jsx](src/objects/LoadingScreen.jsx) and [local
 
 The `offline-game` plugin in [vite.config.js](vite.config.js) inventories the production files, injects a storage estimate into the HTML and generates `dist/sw.js` with a versioned file list. [offline-worker.js](src/offline-worker.js) reports progress, caches responses and writes `/index.html` last as the completion marker. It also handles MP3 and OGG byte ranges for audio seeking.
 
+### Protected local progress
+
+[useProgress.js](src/useProgress.js) saves coins, upgrades, owned and equipped skins and claim IDs together in IndexedDB. The first successful load imports the existing `slime.progress` or legacy `slime.coins` balance once. The game verifies the replacement before removing the old entries. An older save has no integrity check, so its original contents cannot be authenticated during import.
+
+[progressSave.js](src/progressSave.js) uses AES-GCM with a fresh IV for each write and a non-extractable key stored in the same browser. Each transaction commits the current revision and two copies together. A damaged copy can be read from its matching backup. If neither verifies, saving stops to preserve the existing data. Purchases recheck the latest verified balance and retry on concurrent updates from another tab.
+
+Use HTTPS or localhost with IndexedDB enabled. This protects against casual save edits. Someone who controls the browser can still change the running game or restore an entire older database. Trusted balances and rewards would require server validation.
+
 ### Removal and saved preferences
 
-[useOfflineGame.js](src/useOfflineGame.js) estimates the saved size, unregisters the worker and deletes caches with the `slime-on-road-` prefix. Offline status comes from the registration and cache contents. Removing the copy preserves these `localStorage` entries.
+[useOfflineGame.js](src/useOfflineGame.js) estimates the saved size, unregisters the worker and deletes caches with the `slime-on-road-` prefix. Offline status comes from the registration and cache contents. Removing the copy preserves IndexedDB progress and these `localStorage` entries.
 
 | Key | Value |
 | --- | --- |
 | `slime.best` | Most rounds won in Classic |
 | `slime.bestRows` | Farthest row reached in Unlimited Road |
-| `slime.progress` | Coin balance, upgrade levels, owned skin IDs, equipped skin ID and numeric reward claim IDs, saved together on pickup, purchase, equip or redemption |
-| `slime.coins` | Original balance used only when there is no combined save |
-| `slime.options` | Graphics settings and winner sound preference |
+| `slime.progressMigrated` | Marks the one-time move to protected storage |
+| `slime.options` | Graphics settings, winner sounds, mobile movement style and separate portrait and landscape positions, sizes and opacity levels for movement, Jump and Dash |
 | `slime.volumes` | Music, ambience and effects levels |
 | `slime.muted` | Master mute switch |
 

@@ -58,12 +58,29 @@
   font-size: 1.35em;
 }
 .settings-sections button {
-  font-size: 0.8em;
-  gap: 0.45em;
+  font-size: clamp(8px, 2vw, 10px);
+  gap: 0.5em;
+  flex-direction: column;
+  padding-block: 0.6em;
 }
-@media (max-width: 459px) {
-  .settings-sections svg {
-    display: none;
+.touch-panel > button {
+  min-height: 46px;
+  color: #86ffff;
+}
+.touch-panel > button svg {
+  font-size: 1.5em;
+}
+.graphics-panel.touch-panel p {
+  font: 500 15px/1.4 system-ui, sans-serif;
+}
+@media (max-width: 400px) {
+  .settings-sections {
+    grid-auto-flow: row;
+    grid-template-columns: 1fr 1fr;
+  }
+  .settings-sections button {
+    flex-direction: row;
+    font-size: 9px;
   }
 }
 .settings-sections [aria-pressed='true'],
@@ -171,6 +188,8 @@
 }
 .channel input {
   grid-column: 2 / 4;
+}
+.pixel-slider {
   appearance: none;
   width: 100%;
   min-width: 0;
@@ -181,10 +200,10 @@
     no-repeat;
   touch-action: none;
 }
-.channel input:focus-visible {
+.pixel-slider:focus-visible {
   outline: 3px solid white;
 }
-.channel input::-webkit-slider-thumb {
+.pixel-slider::-webkit-slider-thumb {
   appearance: none;
   width: 21px;
   height: 28px;
@@ -193,7 +212,7 @@
   border-radius: 4px;
   box-shadow: inset 0 -5px #b8d6ed;
 }
-.channel input::-moz-range-thumb {
+.pixel-slider::-moz-range-thumb {
   width: 15px;
   height: 22px;
   background: #fff;
@@ -270,6 +289,10 @@
   }
 }
 @media (max-height: 515px) and (min-width: 550px) {
+  .settings-sections button {
+    flex-direction: row;
+    height: 34px;
+  }
   .settings {
     width: min(94vw, 660px);
     grid-template-columns: 1fr 2.1fr;
@@ -302,6 +325,17 @@
   }
 }
 @media (max-height: 370px) and (min-width: 550px) {
+  .settings {
+    gap: 6px 14px;
+  }
+  .settings-sections,
+  .settings-buttons {
+    gap: 5px;
+  }
+  .settings-sections button,
+  .settings-buttons button {
+    height: 31px;
+  }
   .graphics-panel p {
     display: none;
   }

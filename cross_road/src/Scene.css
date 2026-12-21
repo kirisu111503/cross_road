@@ -221,94 +221,9 @@ kbd {
   font: inherit;
   color: var(--gold);
 }
-.pad,
-.actions {
-  display: none;
-}
-@media (pointer: coarse), (max-width: 740px) {
+@media (any-pointer: coarse), (max-width: 740px) {
   .hints {
     display: none;
-  }
-  .pad,
-  .actions {
-    --size: clamp(42px, min(13vw, 10dvh), 74px);
-    display: grid;
-    position: absolute;
-    bottom: max(env(safe-area-inset-bottom), var(--inset));
-    gap: 3px;
-    touch-action: none;
-  }
-  .pad {
-    left: var(--inset);
-    grid-template-columns: repeat(3, 1fr);
-  }
-  .pad button,
-  .actions button {
-    height: var(--size);
-    width: var(--size);
-    padding: 0;
-    touch-action: none;
-  }
-  .pad svg,
-  .actions svg {
-    font-size: calc(var(--size) * 0.43);
-  }
-  .up {
-    grid-column: 2;
-  }
-  .left {
-    grid-column: 1;
-  }
-  .left svg {
-    transform: rotate(-90deg);
-  }
-  .right svg {
-    transform: rotate(90deg);
-  }
-  .down svg {
-    transform: rotate(180deg);
-  }
-  .actions {
-    right: var(--inset);
-    display: flex;
-    align-items: flex-end;
-    gap: 8px;
-    font-size: calc(var(--size) * 0.24);
-  }
-  .actions .jump {
-    width: calc(1.55 * var(--size));
-    flex-direction: column;
-    gap: 0.3em;
-    background: #ffdc33;
-    color: var(--ink);
-    --top: #fff497;
-    --bottom: #f29b25;
-  }
-  .actions .flight-time {
-    color: #6d165c;
-    font-size: 0.8em;
-  }
-  .actions .flight-time.empty {
-    color: #8b2631;
-  }
-  .actions .flight-time svg {
-    font-size: 1.1em;
-  }
-  .actions .dash {
-    color: #8bffff;
-    flex-direction: column;
-    gap: 0.22em;
-    font-size: calc(var(--size) * 0.21);
-    margin-bottom: calc(var(--size) * 0.5);
-  }
-  .actions .dash svg {
-    font-size: calc(var(--size) * 0.35);
-  }
-  .actions .dash.empty {
-    color: #ff8e99;
-  }
-  .actions .dash.cooling {
-    color: #adc0d7;
   }
   .pickup {
     bottom: max(16%, calc(var(--inset) + 66px));

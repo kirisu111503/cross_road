@@ -4,6 +4,8 @@ import { powerIcons } from '../powers'
 
 const icons = {
   ...powerIcons,
+  gamepad: 'M2 3h12v2h1v3h1v6h-3v-1h-1v-2H4v2H3v1H0V8h1V5h1zM4 5v2H2v1h2v2h1V8h2V7H5V5zm7 0v2h2V5zm-2 3v2h2V8z',
+  snow: 'M7 0h2v3l2-2 1 1-3 3v2h2l3-3 1 1-2 2h3v2h-3l2 2-1 1-3-3H9v2l3 3-1 1-2-2v3H7v-3l-2 2-1-1 3-3V9H5l-3 3-1-1 2-2H0V7h3L1 5l1-1 3 3h2V5L4 2l1-1 2 2z',
   gift: 'M2 1h4v1h1v1h2V2h1V1h4v4h2v3H9V5H7v3H0V5h2zM4 3v2h2V4H5V3zM12 3h-1v1h-1v1h2zM1 9h6v6H1zM9 9h6v6H9z',
   shop: 'M2 1h12v2H2zM2 4h12l2 4v1h-3V8h-1v1H9V8H7v1H4V8H3v1H0V8zM1 10h2v3h4v-3h4v4h2v-4h2v6H1z',
   download: 'M6 1h4v6h3L8 12 3 7h3zM1 11h2v2h10v-2h2v4H1z',
@@ -44,7 +46,7 @@ export function CoinCount({ coins, saved }) {
     <span className="coin-count" role="status" aria-label={coins + ' coins'}>
       <Icon name="coin" />
       <span key={coins}>{coins}</span>
-      {!saved && <small>Coins unsaved</small>}
+      {!saved && <small role="alert">Progress unsaved</small>}
     </span>
   )
 }

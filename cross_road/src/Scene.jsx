@@ -3,10 +3,12 @@ import PropTypes from 'prop-types'
 import { newGame, newRun, pause, press, respawnProtection, step } from './game'
 import { maxDashes, notices } from './powers'
 import { skyState } from './weather'
+import { snowVillage } from './holidays'
 import { syncRoundAudio } from './ambience'
 import { aliceGreeting, createAliceVoice } from './aliceVoice'
 import { createFramePacer, createFpsMeter } from './frameTiming'
 import { CoinCount, Icon, Tools } from './objects/Controls'
+import TouchControls from './objects/TouchControls'
 import './Scene.css'
 
 const keys = {
@@ -32,7 +34,7 @@ function display(g, waitingForWin = false) {
   const { phase, condition } = skyState(g.weather)
   return {
     phase,
-    condition,
+    condition: g.environment === snowVillage ? 'snow' : condition,
     state: g.state,
     waitingForWin,
     score: g.score,
@@ -278,7 +280,7 @@ export default function Scene({
     // the movement axes. The camera settles behind the player on release.
     let drag
     function lookStart(e) {
-      if (e.button !== 0 || game.current.state !== 'running') return
+      if (e.defaultPrevented || e.button !== 0 || game.current.state !== 'running') return
       drag = { id: e.pointerId, x: e.clientX }
       world.canvas.setPointerCapture(e.pointerId)
     }
@@ -319,30 +321,6 @@ export default function Scene({
     }
   }, [stop, resume, update, music, ambience, world, options, collectCoin])
 
-  function control(action, content) {
-    return (
-      <button
-        key={action}
-        className={`pixel ${action}${action === 'dash' ? dashStyle : ''}`}
-        aria-label={action === 'dash' ? 'Dash' : action}
-        onPointerDown={(e) => {
-          e.preventDefault()
-          e.currentTarget.setPointerCapture(e.pointerId)
-          press(game.current, e.pointerId, action)
-        }}
-        onLostPointerCapture={(e) => game.current.held.delete(e.pointerId)}
-        onClick={(e) => {
-          if (!e.detail) {
-            press(game.current, 'keyboard', action)
-            game.current.held.delete('keyboard')
-          }
-        }}
-      >
-        {content}
-      </button>
-    )
-  }
-
   const dialog = dialogs[hud.state]
   const unlimited = mode === 'unlimited'
   const distance = hud.score + (hud.score === 1 ? ' row' : ' rows')
@@ -355,7 +333,6 @@ export default function Scene({
   const activePowers = timedPowers.filter((type) => hud[type] > 0)
   const dashCount = hud.dashes + '/' + maxDashes
   const cooling = hud.dashes > 0 && hud.delay > 0
-  const dashStyle = !hud.dashes ? ' empty' : cooling ? ' cooling' : ''
   const flightMeter = (
     <strong
       className={hud.flight ? 'flight-time' : 'flight-time empty'}
@@ -441,9 +418,7 @@ export default function Scene({
               </span>
             )}
           </Tools>
-          <div className="pad" onContextMenu={(e) => e.preventDefault()}>
-            {['up', 'left', 'down', 'right'].map((d) => control(d, <Icon name="up" />))}
-          </div>
+          <TouchControls touch={options.touch} game={game} hud={hud} canvas={world.canvas} flightMeter={flightMeter} />
           <div className="hints pixel">
             <span>
               <kbd>WASD</kbd> / Arrows
@@ -458,16 +433,6 @@ export default function Scene({
             <span>
               <kbd>Esc</kbd> Pause
             </span>
-          </div>
-          <div className="actions" onContextMenu={(e) => e.preventDefault()}>
-            {control(
-              'dash',
-              <>
-                {cooling ? hud.delay.toFixed(1) : <Icon name="dash" />}
-                <span>{dashCount}</span>
-              </>,
-            )}
-            {control('jump', <>{hud.flying ? 'Fly' : 'Jump'}{flightMeter}</>)}
           </div>
         </>
       )}

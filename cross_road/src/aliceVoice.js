@@ -1,4 +1,5 @@
 import { mouthFps, mouthTracks } from './aliceMouthTracks.js'
+import { isChristmas } from './holidays.js'
 
 const talkFiles = [
   'Alice_Cafe_Act_4-random-talk',
@@ -27,7 +28,7 @@ export function createGreetingPicker() {
     const key = date.toDateString()
     if (key === lastHoliday) return 'intro'
     let greeting
-    if (date.getMonth() === 11 && date.getDate() === 25) greeting = 'xmas-only-audio'
+    if (isChristmas(date)) greeting = 'xmas-only-audio'
     if (date.getMonth() === 0 && date.getDate() === 1) greeting = 'new-year-only-audio'
     if (!greeting) return 'intro'
     lastHoliday = key

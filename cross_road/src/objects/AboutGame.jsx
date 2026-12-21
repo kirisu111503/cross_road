@@ -3,6 +3,7 @@ import { Link, useOutletContext } from 'react-router-dom'
 import { Icon } from './Controls'
 import { powers } from '../powers'
 import { statsFor } from '../upgrades'
+import { hauntedHill, seasonalMap } from '../holidays'
 import './AboutGame.css'
 
 const team = [
@@ -15,6 +16,7 @@ export default function AboutGame() {
   const [credits, setCredits] = useState(false)
   const [unlimited, setUnlimited] = useState(false)
   const classicStats = useOutletContext()
+  const seasonal = seasonalMap()
   const { health, heal, lifeChance, dashRefill, cooldown, slowPercent, duration } = unlimited ? statsFor() : classicStats
   return (
     <div className="guide">
@@ -46,6 +48,12 @@ export default function AboutGame() {
               <button className="pixel" aria-pressed={!unlimited} onClick={() => setUnlimited(false)}>Classic</button>
               <button className="pixel" aria-pressed={unlimited} onClick={() => setUnlimited(true)}>Unlimited Road</button>
             </div>
+            {seasonal && (
+              <p>
+                {seasonal} appears twice as often as each other map in {seasonal === hauntedHill ? 'October' : 'December'}.
+                {seasonal !== hauntedHill && ' Turn on Weather effects to see the snow fall.'}
+              </p>
+            )}
             {unlimited ? (
               <p>
                 Your score is the farthest row you reach. Every eight roads, you enter a new setting
@@ -76,7 +84,10 @@ export default function AboutGame() {
               <dd>Pause or resume.</dd>
             </dl>
             <p>
-              On touchscreens, use the arrows, Jump and the lightning button. You start with {health} hearts.
+              On touchscreens, open Settings → Controls to choose arrows or a joystick. Fixed keeps the
+              joystick in place. Floating puts it under your finger until you lift it. Drag a second
+              finger to look around while steering. Use Edit layout to move buttons and adjust each
+              control’s size and opacity. You start with {health} hearts.
               After a hit, you respawn with three seconds of immunity.
             </p>
             <h2>Power bubbles</h2>

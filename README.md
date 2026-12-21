@@ -22,22 +22,30 @@
 
 **Slime on Road** is a 3D browser game for keyboard and touchscreen. Select **Play** or press <kbd>Enter</kbd> to choose a mode. Your first run includes **five hearts, five dashes and three seconds of flight**.
 
-- **Classic** counts rounds won. Cross eight roads to reach the checkered line and earn a point. Traffic gets faster as your score rises. Every three rounds take you through the city, countryside and forest in a shuffled order. A hit sends you back to the start of the round.
+- **Classic** counts rounds won. Cross eight roads to reach the checkered line and earn a point. Traffic gets faster as your score rises. Outside seasonal events, every three rounds take you through the city, countryside and forest in a shuffled order. A hit sends you back to the start of the round.
 - **Unlimited Road** tracks the farthest row you reach. Every eight roads, you enter a new setting without stopping. The city, countryside and forest follow the same shuffle as Classic. Traffic runs at 50% of Classic’s maximum pace. Every attempt starts with five hearts and level 1 skills. After a hit, you return to the safe strip before that street. Retracing your steps earns no extra distance.
 - **In both modes**, a hit costs one heart. You get three seconds of immunity when you respawn. Collected bubbles stay gone. Lose your last heart and the run ends. Choose **Try again** for a fresh map in the same mode. Your browser keeps a separate best for each mode.
+- **Haunted Hill** appears in October and **Snow Village** in December. In both modes, each five-map shuffle includes the seasonal map twice and City, Countryside and Forest once each. The same map never comes up twice in a row. Your first run opens on Haunted Hill on October 31 and Snow Village on December 25, using your local date.
 
 ## <img src="docs/readme/title-up.png" width="42" align="absmiddle" alt="">Controls
 
 | Action | Keyboard / mouse | Touch |
 | --- | --- | --- |
-| Move | Hold <kbd>WASD</kbd> or arrow keys | Hold arrows |
+| Move | Hold <kbd>WASD</kbd> or arrow keys | Hold arrows or drag the joystick |
 | Jump | Tap <kbd>Space</kbd> | Tap Jump |
 | Fly | Hold <kbd>Space</kbd> | Hold Jump |
 | Dash | <kbd>Q</kbd> | Tap lightning |
-| Look | Drag | Drag |
+| Look | Drag | Drag on the road. With a floating joystick, drag a second finger. |
 | Pause / resume | <kbd>Esc</kbd> or <kbd>P</kbd> | Pause / Resume |
 
 Combine directions to move diagonally. Release a camera drag to face forward again.
+
+On mobile, open **Settings → Controls** from the menu or while paused. Choose **Arrows** or **Joystick**. Push the joystick farther to move faster and release to stop.
+
+- **Fixed** keeps the joystick at its saved location.
+- **Floating** shows the joystick wherever you touch the playfield. Lift your finger to hide it. You can still tap Jump or Dash with another finger.
+
+In **Edit layout**, tap the movement pad, Jump or Dash to adjust its **Size** and **Opacity**. Drag fixed controls into place, then select **Save**. Tap empty space to preview the floating joystick without changing its fixed position. Portrait and landscape have separate layouts. **Reset** restores the current orientation in the editor. **Reset controls** restores arrows and both default layouts.
 
 **Jump** two lanes with a tap. Keep holding to **fly** forward at the top of the jump. You can steer sideways in midair. Release to land and save the time left beside the wings.
 
@@ -69,7 +77,7 @@ Choose **Redeem code** on the main menu, enter a code and select **Redeem**. Cap
 
 Look for one spinning gold coin on each street in either mode. Open **Upgrades** on the main menu to see the next benefit and select its price to buy it. Purchases apply from your next Classic run. This browser saves your balance and upgrades immediately, even offline. Clearing site data removes both.
 
-Each power starts at level 1 and reaches level 10. The first upgrade costs 3 coins, and each step costs 2 more. Max Health starts at 5 hearts. Each extra heart costs 5 more coins than the last, starting at 5 coins.
+Each power starts at level 1 and reaches level 10. The first upgrade costs 12 coins, and each step costs 8 more. Max Health starts at 5 hearts. The first extra heart costs 20 coins, and each additional heart costs 20 more.
 
 | Upgrade | At level 10 |
 | --- | --- |
@@ -84,18 +92,18 @@ Each power starts at level 1 and reaches level 10. The first upgrade costs 3 coi
 
 ### Skin shop
 
-Open **Shop** on the main menu to preview the slimes. Classic is free. Buy Sprout for 8 coins, Panda for 12, Peach Cat for 16, Bunny for 22, Honeybee for 25, Frost for 40 or Royal for 60. Select **Equip** after buying to wear a skin in the menu and during play. Use **Owned** to switch between purchased skins for free.
+Open **Shop** on the main menu to preview the slimes. Classic is free. Buy Sprout for 56 coins, Panda for 84, Peach Cat for 112, Bunny for 154, Honeybee for 175, Frost for 280 or Royal for 420. Select **Equip** after buying to wear a skin in the menu and during play. Use **Owned** to switch between purchased skins for free.
 
 Select **Effects** and tap a slime portrait to preview its death animation and sound for free. Both play whenever you lose a heart, including the last one. Armor blocks and immunity do not trigger them. Each skin in **Effects** has its own sounds for dashing, flying and collecting a power bubble. Hold Jump past the top of the jump to hear the takeoff sound and a soft pulse that continues during flight. Skins with a star also leave trails, release a burst on jumps and landings, and draw a streak during dashes. All skins have the same collision size.
 
 | Skin | Coins | Movement | Death animation |
 | --- | ---: | --- | --- |
-| Blossom | 35 | Drifting pink petals | A flower opens and scatters petals. |
-| Frost | 40 | — | Ice crystals shatter into shards. |
-| Ember | 50 | Orange and gold flames | Flames erupt inside a spreading ring of fire. |
-| Royal | 60 | — | A crown flips into the air with a shower of jewels. |
-| Orbit | 70 | Violet, aqua and gold stars | A black hole pulls in orbiting stars. |
-| Prism | 90 | A six-color rainbow ribbon and sparkles | Rainbow rays and crystals burst outward. |
+| Blossom | 245 | Drifting pink petals | A flower opens and scatters petals. |
+| Frost | 280 | — | Ice crystals shatter into shards. |
+| Ember | 350 | Orange and gold flames | Flames erupt inside a spreading ring of fire. |
+| Royal | 420 | — | A crown flips into the air with a shower of jewels. |
+| Orbit | 490 | Violet, aqua and gold stars | A black hole pulls in orbiting stars. |
+| Prism | 630 | A six-color rainbow ribbon and sparkles | Rainbow rays and crystals burst outward. |
 | Alice | Code only | Moving leaves a pixel trail, jumps and landings send out twin rings, and dashes fire a railgun beam through electric arcs. | Her mint halo flashes and shatters into spinning fragments. |
 
 Tap Alice on the main menu to hear one of four conversation clips. She also talks after 25–45 seconds on the menu. On December 25 and January 1, the first run after opening the game uses a holiday greeting based on your local date.
@@ -104,7 +112,7 @@ Alice has a dedicated voice line for collecting a power bubble. Coins and bubble
 
 Enable **Winner sounds** to hear Alice’s victory line in place of the standard jingle. **Next level** unlocks when she finishes speaking. Selecting it plays her level-up line. If she loses a heart and has hearts left, she respawns after her defeat line finishes. Muting sound or setting **Sound effects** to zero skips both voice delays.
 
-Your browser saves your collection and equipped skin alongside your coins and upgrades, including offline. Clearing site data removes this progress.
+Your browser saves your collection, equipped skin, coins, upgrades and redeemed codes together, including offline. Use HTTPS or localhost and allow browser storage. Existing progress transfers automatically. If **Progress unsaved** appears, check storage permissions and reopen the game. Clearing site data removes your progress.
 
 ## <img src="docs/readme/title-download.png" width="42" align="absmiddle" alt="">Offline play
 

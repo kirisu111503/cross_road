@@ -70,6 +70,7 @@ export default function SkinShop({ coins, owned, equipped, unlock, equip, previe
     }
   }
   const [message, setMessage] = useState('')
+  const [saving, setSaving] = useState(false)
   const [filter, setFilter] = useState('All')
   const catalog = Object.entries(skins).filter(([id, skin]) => skin.price !== null || owned.includes(id))
   useEffect(() => {
@@ -120,9 +121,11 @@ export default function SkinShop({ coins, owned, equipped, unlock, equip, previe
               <button
                 className={unlocked || coins < price ? 'pixel skin-action' : 'pixel skin-action primary'}
                 aria-label={unlocked && !active ? `Equip ${name}` : label}
-                disabled={active || (!unlocked && coins < price)}
-                onClick={() => {
-                  const error = unlocked ? equip(id) : unlock(id)
+                disabled={saving || active || (!unlocked && coins < price)}
+                onClick={async () => {
+                  setSaving(true)
+                  const error = await (unlocked ? equip(id) : unlock(id))
+                  setSaving(false)
                   setMessage(error || (unlocked ? `${name} equipped!` : `${name} unlocked! Select Equip to wear it.`))
                 }}
               >

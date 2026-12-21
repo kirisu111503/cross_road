@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useOutlet } from 'react-router-dom'
 import Scene from '../Scene'
 import { createAmbience } from '../ambience'
@@ -6,9 +6,8 @@ import { gainFor, parseVolumes } from '../volumes'
 import { parsePreferences } from '../preferences'
 import { createFramePacer } from '../frameTiming'
 import { useOfflineGame } from '../useOfflineGame'
-import { parseProgress, purchase, statsFor } from '../upgrades'
-import { buySkin, equipSkin } from '../skins'
-import { claimReward, findReward } from '../redeem'
+import { statsFor } from '../upgrades'
+import { useProgress } from '../useProgress'
 import RedeemCode from './RedeemCode'
 import AliceLobby from './AliceLobby'
 import SkinShop from './SkinShop'
@@ -44,81 +43,7 @@ function save(key, value) {
   }
 }
 
-const progressKey = 'slime.progress'
 const recordKeys = { classic: 'slime.best', unlimited: 'slime.bestRows' }
-function readProgress() {
-  return parseProgress(read(progressKey), read('slime.coins'))
-}
-
-function useProgress() {
-  const [progress, setProgress] = useState(readProgress)
-  const [coinsSaved, setCoinsSaved] = useState(true)
-  const pending = useRef(0)
-  const refresh = useCallback(() => {
-    const latest = readProgress()
-    setProgress({ ...latest, coins: latest.coins + pending.current })
-  }, [])
-  useEffect(() => {
-    function sync(event) {
-      if (event.key === progressKey || event.key === null) refresh()
-    }
-    window.addEventListener('storage', sync)
-    return () => window.removeEventListener('storage', sync)
-  }, [refresh])
-
-  const collectCoin = useCallback(() => {
-    const latest = readProgress()
-    pending.current++
-    latest.coins += pending.current
-    if (save(progressKey, JSON.stringify(latest))) pending.current = 0
-    setCoinsSaved(!pending.current)
-    setProgress(latest)
-  }, [])
-
-  function persist(next) {
-    if (!save(progressKey, JSON.stringify(next))) return false
-    pending.current = 0
-    setCoinsSaved(true)
-    setProgress(next)
-    return true
-  }
-
-  async function redeem(code) {
-    if (!globalThis.crypto?.subtle) return { error: 'Open the game over HTTPS or localhost to redeem codes.' }
-    const id = await findReward(code)
-    // Read after hashing so a pending claim never overwrites a more recent balance.
-    function claim() {
-      const latest = readProgress()
-      latest.coins += pending.current
-      const { next, error, message } = claimReward(latest, id)
-      if (error) return { error }
-      if (!persist(next)) return { error: 'Could not save. Enable browser storage and try again.' }
-      return { message }
-    }
-    return navigator.locks ? navigator.locks.request('slime.redeem', claim) : claim()
-  }
-
-  function changeProgress(action, type) {
-    const latest = readProgress()
-    latest.coins += pending.current
-    if (action === purchase && latest.levels[type] !== progress.levels[type]) {
-      refresh()
-      return 'Level changed. Check the new price.'
-    }
-    const next = action(latest, type)
-    if (!next) {
-      refresh()
-      return action === purchase ? 'Upgrade unavailable.' : 'Skin unavailable. Check your balance and collection.'
-    }
-    return persist(next) ? null : 'Save failed. No coins spent.'
-  }
-  return {
-    ...progress, coinsSaved, collectCoin, redeem,
-    buy: (type) => changeProgress(purchase, type),
-    unlock: (id) => changeProgress(buySkin, id),
-    equip: (id) => changeProgress(equipSkin, id),
-  }
-}
 
 function TitleArt() {
   const title = useRef(null)
@@ -133,7 +58,7 @@ function TitleArt() {
 }
 
 export default function Homepage() {
-  const { coins, levels, coinsSaved, collectCoin, buy, ownedSkins, equippedSkin, unlock, equip, redeem } = useProgress()
+  const { ready, coins, levels, coinsSaved, collectCoin, buy, ownedSkins, equippedSkin, unlock, equip, redeem } = useProgress()
   const guide = useOutlet(statsFor(levels))
   const showingGuide = !!guide
   const [playing, setPlaying] = useState(false)
@@ -258,7 +183,7 @@ export default function Homepage() {
     return () => audio.pause()
   }, [])
   useEffect(() => {
-    if (playing || showingGuide || settingsOpen || store) return
+    if (!ready || playing || showingGuide || settingsOpen || store) return
     function key(event) {
       if (world && event.code === 'Enter' && event.target === document.body && !event.repeat) {
         event.preventDefault()
@@ -362,7 +287,7 @@ export default function Homepage() {
         </dialog>
       )}
       {guide ||
-        (!world ? (
+        (!world || !ready ? (
           <LoadingScreen {...progress} failed={failed}>
             <TitleArt />
             {failed && <Tools muted={muted} toggle={toggle} openSettings={() => setSettingsOpen('Sound')} />}

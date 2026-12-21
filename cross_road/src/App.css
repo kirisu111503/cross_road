@@ -120,7 +120,7 @@ button.pixel.pressed {
 .coin-count small {
   position: absolute;
   top: 100%;
-  right: 0;
+  left: 0;
   padding: 5px;
   font-size: 9px;
   white-space: nowrap;

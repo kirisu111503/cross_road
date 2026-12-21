@@ -31,6 +31,7 @@ function preview(type, current, next) {
 export default function Upgrades({ levels, coins, buy, close }) {
   const dialog = useRef(null)
   const [message, setMessage] = useState('')
+  const [saving, setSaving] = useState(false)
   const current = statsFor(levels)
   useEffect(() => {
     const panel = dialog.current
@@ -71,9 +72,14 @@ export default function Upgrades({ levels, coins, buy, close }) {
               </div>
               <button
                 className={maxed || cost > coins ? 'pixel' : 'pixel primary'}
-                disabled={maxed || cost > coins}
+                disabled={saving || maxed || cost > coins}
                 aria-label={maxed ? name + ' maxed' : `Upgrade ${name} for ${cost} coins`}
-                onClick={() => setMessage(buy(type) || `${name} upgraded to level ${level + 1}!`)}
+                onClick={async () => {
+                  setSaving(true)
+                  const error = await buy(type)
+                  setSaving(false)
+                  setMessage(error || `${name} upgraded to level ${level + 1}!`)
+                }}
               >
                 {maxed ? 'Max' : <><Icon name="coin" />{cost}</>}
               </button>

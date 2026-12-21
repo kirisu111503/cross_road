@@ -1,4 +1,5 @@
 import { skyState } from './weather.js'
+import { hauntedHill, snowVillage } from './holidays.js'
 
 // Each note sweeps between two pitches (Hz), with duration, gain and optional delay.
 export const skinSounds = {
@@ -100,14 +101,16 @@ export function syncRoundAudio(music, ambience, game, backgrounded) {
 export function ambientMix(environment, { daylight, twilight, rain, fog }) {
   const forest = environment === 'Forest'
   const city = environment === 'City'
+  const winter = environment === snowVillage
+  const haunted = environment === hauntedHill
   const calm = (1 - 0.88 * rain) * (1 - 0.45 * fog)
   return {
     traffic: city ? (0.17 + 0.17 * daylight) * (1 - 0.28 * fog) : 0,
     wind: (city ? 0.084 : forest ? 0.067 : 0.105) * (1 - 0.4 * fog + 0.25 * rain),
-    birds: city ? 0 : (forest ? 0.058 : 0.035) * daylight * (1 + 0.45 * twilight) * calm,
-    crickets: city ? 0 : (forest ? 0.021 : 0.032) * (1 - daylight) * calm,
-    rain: rain * (0.13 - 0.032 * daylight),
-    cutoff: 12500 - 8900 * fog - 1500 * (1 - daylight),
+    birds: city || winter || haunted ? 0 : (forest ? 0.058 : 0.035) * daylight * (1 + 0.45 * twilight) * calm,
+    crickets: city || winter ? 0 : (forest ? 0.021 : 0.032) * (1 - daylight) * calm,
+    rain: winter ? 0 : rain * (0.13 - 0.032 * daylight),
+    cutoff: (12500 - 8900 * fog - 1500 * (1 - daylight)) * (haunted ? 0.48 : 1),
   }
 }
 

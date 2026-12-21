@@ -9,9 +9,11 @@ import { maxDashes, placeBubbles, powers } from './powers.js'
 import { createFramePacer, createFpsMeter } from './frameTiming.js'
 import { defaults, gainFor, parseVolumes } from './volumes.js'
 import { defaultGraphics, parsePreferences, pixelRatio, presets } from './preferences.js'
-import { bound, carPresent, hitDuration, lives, moveSpeed, newGame, newRun, pause, press, roads, step } from './game.js'
+import { bound, carPresent, hitDuration, lives, moveSpeed, moveStick, newGame, newRun, pause, press, roads, step } from './game.js'
+import { defaultTouch, relativePosition, touchLayout } from './touchLayout.js'
 import { maxLevel, parseProgress, purchase, statsFor, upgradeCost, upgradeNames } from './upgrades.js'
 import { buySkin, equipSkin, skins } from './skins.js'
+import { sealProgress, verifyProgress } from './progressSave.js'
 import { claimReward, findReward } from './redeem.js'
 import { createSkinEffects } from './skinEffects.js'
 import { createWardrobe } from './slimeSkins.js'
@@ -69,25 +71,48 @@ function pickup(g, type) {
   return bubble
 }
 
+test('protected progress verifies the whole save and recovers only from a matching backup', async () => {
+  const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
+  const meta = { key, revision: 4 }
+  const progress = parseProgress(JSON.stringify({
+    coins: 57, levels: { life: 4 }, ownedSkins: ['prism'], equippedSkin: 'prism', redeemed: [1, 3],
+  }))
+  const saved = await sealProgress(progress, key, meta.revision)
+  const backup = structuredClone(saved)
+  assert.deepEqual(await verifyProgress(meta, saved), progress)
+  new Uint8Array(saved.ciphertext)[0] ^= 1
+  assert.deepEqual(await verifyProgress(meta, saved, backup), progress)
+  await assert.rejects(verifyProgress(meta, saved, { coins: 999 }))
+  await assert.rejects(verifyProgress({ ...meta, revision: 5 }, backup))
+  await assert.rejects(verifyProgress(meta, null, null))
+})
+
+test('shop prices cannot be reassigned through the catalog', () => {
+  assert.throws(() => { skins.sprout.price = 0 }, TypeError)
+  assert.throws(() => { skins.sprout = { price: 0 } }, TypeError)
+})
+
 test('upgrades preserve old coins, charge once per level, and stop at level ten', () => {
-  let progress = parseProgress(null, '1000')
-  assert.equal(progress.coins, 1000)
+  let progress = parseProgress(null, '4000')
+  assert.equal(progress.coins, 4000)
   assert.equal(progress.levels.health, 5)
   assert.equal(purchase(progress, 'unknown'), null)
-  assert.equal(purchase({ ...progress, coins: 2 }, 'life'), null)
   for (const type of Object.keys(upgradeNames)) {
     assert.equal(progress.levels[type], type === 'health' ? 5 : 1)
     while (progress.levels[type] < maxLevel) {
       const before = progress
       const level = before.levels[type]
+      const cost = upgradeCost(type, level)
+      assert.equal(purchase({ ...before, coins: cost - 1 }, type), null)
+      assert.equal(purchase({ ...before, coins: cost }, type).coins, 0)
       progress = purchase(before, type)
-      assert.equal(progress.coins, before.coins - upgradeCost(type, level))
+      assert.equal(progress.coins, before.coins - cost)
       assert.equal(progress.levels[type], level + 1)
       assert.notDeepEqual(statsFor(progress.levels), statsFor(before.levels))
     }
     assert.equal(purchase(progress, type), null)
   }
-  assert.equal(progress.coins, 232)
+  assert.equal(progress.coins, 928)
   assert.deepEqual(parseProgress(JSON.stringify(progress), '1000'), progress)
   assert.equal(parseProgress('{"coins":0}', '1000').coins, 0)
 })
@@ -141,7 +166,7 @@ test('coin rewards add to existing balances once and survive spending and reload
 })
 
 test('the exclusive skin is code-only and max upgrades preserve the equipped skin and balance', () => {
-  const initial = purchase(buySkin(parseProgress(null, 100), 'royal'), 'armor')
+  const initial = purchase(buySkin(parseProgress(null, skins.royal.price + 40), 'royal'), 'armor')
   assert.equal(buySkin(initial, 'exclusive'), null)
   assert.equal(equipSkin(initial, 'exclusive'), null)
   const unlocked = claimReward(initial, 2).next
@@ -422,16 +447,19 @@ test('existing exclusive saves wear Alice and can still switch back to Classic',
 })
 
 test('skins cost coins only once, equip for free, and survive power purchases and reloads', () => {
+  const stopCost = upgradeCost('stop', 1)
   for (const [id, { price }] of Object.entries(skins)) {
     if (!price) continue
-    const initial = parseProgress(null, price + 3)
+    assert.equal(buySkin(parseProgress(null, price - 1), id), null)
+    assert.equal(buySkin(parseProgress(null, price), id).coins, 0)
+    const initial = parseProgress(null, price + stopCost)
     const bought = buySkin(initial, id)
-    assert.equal(bought.coins, 3)
+    assert.equal(bought.coins, stopCost)
     assert.equal(bought.equippedSkin, 'classic')
     assert.deepEqual(bought.ownedSkins, ['classic', id])
     assert.equal(buySkin({ ...bought, coins: 999 }, id), null)
     const equipped = equipSkin(bought, id)
-    assert.equal(equipped.coins, 3)
+    assert.equal(equipped.coins, stopCost)
     const upgraded = purchase(equipped, 'stop')
     const restored = parseProgress(JSON.stringify(upgraded))
     assert.equal(restored.coins, 0)
@@ -1013,11 +1041,12 @@ test('slow time moves cars at 70 percent for five seconds and leaves player spee
 })
 
 test('graphics and winner sound preferences restore independently, including disabled options', () => {
-  const original = { ...defaultGraphics, winnerSounds: false }
+  const original = { ...defaultGraphics, winnerSounds: false, touch: defaultTouch }
   assert.deepEqual(parsePreferences(null), original)
   assert.deepEqual(parsePreferences('broken'), original)
   const saved = {
     quality: 'Low',
+    touch: defaultTouch,
     shadows: false,
     weather: false,
     winnerSounds: true,
@@ -1030,6 +1059,113 @@ test('graphics and winner sound preferences restore independently, including dis
     shadows: false,
   })
   assert.deepEqual({ ...saved, ...defaultGraphics }, { ...original, winnerSounds: true })
+})
+
+test('mobile controls restore each orientation independently and reject invalid coordinates', () => {
+  const touch = {
+    style: 'joystick',
+    portrait: { move: { x: 0.17, y: 0.6 }, dash: { x: 1, y: 1 } },
+    landscape: { jump: { x: 0, y: 0.1 } },
+  }
+  assert.deepEqual(parsePreferences(JSON.stringify({ touch })).touch, touch)
+  assert.deepEqual(parsePreferences('{}').touch, defaultTouch)
+  assert.deepEqual(parsePreferences(JSON.stringify({ touch: {
+    style: 'invalid', portrait: { move: { x: -1, y: 0 }, jump: { x: 2, y: 0 }, dash: { x: '1', y: null } },
+  } })).touch, defaultTouch)
+})
+
+test('floating joystick keeps the saved pad but reserves space only for Jump and Dash', () => {
+  const portrait = { move: { x: 1, y: 1, size: 120, opacity: 55 } }
+  const touch = { style: 'floating', portrait, landscape: {} }
+  assert.deepEqual(parsePreferences(JSON.stringify({ touch })).touch, touch)
+  const area = { width: 366, height: 664 }
+  const floating = touchLayout(area, 'floating', portrait)
+  const fixed = touchLayout(area, 'joystick', portrait)
+  assert.equal(floating.overlap, false)
+  assert.equal(fixed.overlap, true)
+  assert.equal(floating.sizes.move, fixed.sizes.move)
+  assert.equal(touchLayout(area, 'floating', { dash: { x: 1, y: 1 } }).overlap, true)
+})
+
+test('control sizes and opacity restore even without a custom position and reject invalid values independently', () => {
+  const touch = {
+    style: 'arrows',
+    portrait: { move: { size: 140, opacity: 20 }, dash: { x: 0.5, y: 1, opacity: 65 } },
+    landscape: { move: { size: 75, opacity: 100 }, jump: { size: 120 } },
+  }
+  assert.deepEqual(parsePreferences(JSON.stringify({ touch })).touch, touch)
+  const invalid = {
+    move: { x: 0, y: 0.3, size: 141, opacity: 0 },
+    dash: { x: -1, y: 1, size: 70, opacity: 40 },
+    jump: { size: '100', opacity: 101 },
+  }
+  assert.deepEqual(parsePreferences(JSON.stringify({ touch: { portrait: invalid } })).touch.portrait,
+    { move: { x: 0, y: 0.3 }, dash: { opacity: 40 } })
+})
+
+test('resizing a control changes its hit area and can create an overlap without losing its scale on fallback', () => {
+  const area = { width: 400, height: 600 }
+  const positions = { move: { x: 0.25, y: 1 } }
+  const before = touchLayout(area, 'arrows', positions)
+  assert.equal(before.overlap, false)
+  positions.move.size = 140
+  const larger = touchLayout(area, 'arrows', positions)
+  assert.equal(larger.overlap, true)
+  assert.ok(larger.boxes.move.width > before.boxes.move.width)
+  assert.deepEqual(larger.boxes.jump, before.boxes.jump)
+  const fallback = touchLayout(area, 'arrows', positions, true)
+  assert.equal(fallback.overlap, false)
+  assert.deepEqual(fallback.sizes, larger.sizes)
+})
+
+test('touch controls stay inside the available region and detect overlapping placements', () => {
+  for (const [width, height] of [[296, 440], [340, 600], [680, 190], [810, 275], [1000, 720]]) {
+    const area = { width, height }
+    for (const style of ['arrows', 'joystick']) {
+      for (const size of [75, 100, 140]) {
+        const controls = { move: { size }, jump: { size }, dash: { size } }
+        const { boxes, overlap } = touchLayout(area, style, controls)
+        assert.equal(overlap, false)
+        for (const box of Object.values(boxes)) {
+          assert.ok(box.left >= 0 && box.top >= 0)
+          assert.ok(box.left + box.width <= width && box.top + box.height <= height)
+          assert.deepEqual(relativePosition(-50, height + 10, box, area), { x: 0, y: 1 })
+        }
+      }
+      assert.equal(touchLayout(area, style, { move: { x: 1, y: 1 } }).overlap, true)
+    }
+  }
+})
+
+test('joystick handles small pushes, diagonal speed, flight and release without sticking on pause or hit', () => {
+  const g = emptyRoad()
+  moveStick(g, 0.08, 0)
+  advance(g, 0.2)
+  assert.equal(g.x, 0)
+  moveStick(g, 0, 0.57)
+  advance(g, 0.5)
+  assert.ok(Math.abs(g.vy - moveSpeed / 2) < 0.001)
+  moveStick(g, 2, 2)
+  advance(g, 0.5)
+  assert.ok(Math.abs(Math.hypot(g.vx, g.vy) - moveSpeed) < 0.001)
+  assert.ok(Math.abs(g.vx - g.vy) < 0.001)
+  press(g, 'finger', 'jump')
+  advance(g, 0.32)
+  assert.ok(g.move.flying && g.vx > 0)
+  moveStick(g, 0, 0)
+  assert.equal(g.stick, null)
+  assert.ok(g.held.has('finger'))
+  moveStick(g, -1, 0)
+  pause(g)
+  assert.equal(g.stick, null)
+  moveStick(g, 1, 0)
+  assert.equal(g.stick, null)
+  const hit = emptyRoad()
+  hit.lanes = [{ row: 1, speed: 0, spacing: 7, offset: 0, model: 0 }]
+  hit.y = 1
+  moveStick(hit, 0, 1)
+  assert.equal(step(hit, dt), 'hit')
+  assert.equal(hit.stick, null)
 })
 
 test('frame settings accept the four limits and safely upgrade older saved preferences', () => {
@@ -1594,7 +1730,102 @@ test('a shield does not block scoring or transfer into the next level', () => {
   assert.notEqual(g.environment, next.environment)
 })
 
-test('every trio visits all three environments and adjacent levels always differ', () => {
+for (const [month, map] of [[9, 'Haunted Hill'], [11, 'Snow Village']]) {
+  test(`${map} has twice the share of every other map in both modes`, (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, month, 12, 12) })
+    const random = seeded(221)
+    for (const mode of ['classic', 'unlimited']) {
+      let g = newRun({}, null, 'classic', mode, random)
+      for (let cycle = 0; cycle < 100; cycle++) {
+        const seen = []
+        for (let i = 0; i < 5; i++) {
+          const name = g.environment
+          seen.push(name)
+          if (mode === 'classic') {
+            g.y = g.finish
+            assert.equal(step(g, dt), 'clear')
+            g = newGame(g.score, g.hearts, random, g)
+          } else {
+            const section = g.sections.find(section => section.end > g.y)
+            assert.equal(section.streets.length, 8)
+            g.y = section.end
+            assert.equal(step(g, dt), undefined)
+            assert.equal(g.state, 'running')
+          }
+          assert.notEqual(g.environment, name)
+        }
+        assert.deepEqual(seen.sort(), ['City', 'Countryside', 'Forest', map, map].sort())
+      }
+    }
+  })
+}
+
+test('Haunted Hill follows local October dates and opens the run on Halloween', (t) => {
+  const clock = t.mock.timers
+  clock.enable({ apis: ['Date'], now: new Date(2028, 8, 30, 23, 59, 59) })
+  const g = newGame()
+  assert.ok(![g.environment, ...g.remaining].includes('Haunted Hill'))
+  clock.tick(1000)
+  const october = newGame(1, lives, () => 0.99, g)
+  assert.equal(october.environment, 'Haunted Hill')
+  clock.setTime(new Date(2028, 9, 31, 23, 59, 59).getTime())
+  for (const mode of ['classic', 'unlimited']) {
+    const first = newRun({}, null, 'classic', mode, () => 0)
+    assert.equal(first.environment, 'Haunted Hill')
+    assert.notEqual(newRun({}, first.environment, 'classic', mode, () => 0.99).environment, first.environment)
+  }
+  clock.tick(1000)
+  const november = newGame(2, lives, () => 0.99, october)
+  assert.deepEqual([november.environment, ...november.remaining].sort(), ['City', 'Countryside', 'Forest'])
+})
+
+test('December opening maps are weighted, with a guaranteed Snow Village start on Christmas', (t) => {
+  const clock = t.mock.timers
+  clock.enable({ apis: ['Date'], now: new Date(2028, 11, 24, 23, 59, 59) })
+  const rolls = [0.1, 0.3, 0.5, 0.7, 0.9]
+  const start = roll => newRun({}, null, 'classic', 'classic', () => roll).environment
+  assert.deepEqual(rolls.map(start).sort(), ['City', 'Countryside', 'Forest', 'Snow Village', 'Snow Village'])
+  clock.tick(1000)
+  for (const mode of ['classic', 'unlimited']) {
+    const g = newRun({}, null, 'classic', mode, () => 0)
+    assert.equal(g.environment, 'Snow Village')
+    assert.equal(g.remaining.filter(name => name === 'Snow Village').length, 1)
+    const retry = newRun({}, g.environment, 'classic', mode, () => 0.99)
+    assert.notEqual(retry.environment, 'Snow Village')
+  }
+  clock.setTime(new Date(2028, 11, 26).getTime())
+  assert.deepEqual(rolls.map(start).sort(), ['City', 'Countryside', 'Forest', 'Snow Village', 'Snow Village'])
+  const mix = ambientMix('Snow Village', { daylight: 0, rain: 1, fog: 0, twilight: 0 })
+  assert.equal(mix.rain + mix.birds + mix.crickets, 0)
+  assert.ok(mix.wind > 0)
+})
+
+test('Snow Village enters the pool on December 1 and leaves it on January 1 at local midnight', (t) => {
+  const clock = t.mock.timers
+  clock.enable({ apis: ['Date'], now: new Date(2028, 10, 30, 23, 59, 59) })
+  const random = seeded(843)
+  let g = newGame(0, lives, random)
+  assert.ok(![g.environment, ...g.remaining].includes('Snow Village'))
+  clock.tick(1000)
+  g = newGame(1, lives, () => 0.99, g)
+  assert.equal(g.environment, 'Snow Village')
+  clock.setTime(new Date(2028, 11, 31, 23, 59, 59).getTime())
+  g = newGame(2, lives, random, g)
+  assert.notEqual(g.environment, 'Snow Village')
+  assert.ok(g.remaining.includes('Snow Village'))
+  clock.tick(1000)
+  g = newGame(3, lives, random, g)
+  assert.ok(![g.environment, ...g.remaining].includes('Snow Village'))
+  const unlimited = newRun({}, null, 'classic', 'unlimited', random)
+  for (let i = 0; i < 15; i++) {
+    assert.ok(unlimited.sections.every(s => s.environment !== 'Snow Village'))
+    unlimited.y = unlimited.sections.find(s => s.end > unlimited.y).end
+    step(unlimited, dt)
+  }
+})
+
+test('every trio visits all three environments and adjacent levels always differ', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 10, 24, 12) })
   const random = seeded(98)
   let previous = null
   for (let batch = 0; batch < 30; batch++) {
@@ -1609,7 +1840,8 @@ test('every trio visits all three environments and adjacent levels always differ
   }
 })
 
-test('Unlimited Road follows the Classic shuffle every eight roads, including after old sections retire', () => {
+test('Unlimited Road follows the Classic shuffle every eight roads, including after old sections retire', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2027, 0, 26, 12) })
   const g = newRun({}, 'Forest', 'classic', 'unlimited', seeded(155))
   assert.notEqual(g.environment, 'Forest')
   g.immunity = 60

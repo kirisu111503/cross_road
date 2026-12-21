@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { bound, tile } from './game'
+import { hauntedHill, snowVillage } from './holidays'
 
 export { tile }
 const edge = (bound + 0.5) * tile
@@ -10,6 +11,8 @@ export const lighting = {
   City: { fog: 0xc9edff, distance: 91, sunlight: 0xffefdc, ground: 0x8293a7 },
   Countryside: { fog: 0xffefd2, distance: 112, sunlight: 0xffdfa5, ground: 0x9fd55e },
   Forest: { fog: 0x96d7c5, distance: 70, sunlight: 0xdffff1, ground: 0x40885c },
+  [snowVillage]: { fog: 0xc9ddff, distance: 88, sunlight: 0xfff4ea, ground: 0xc9e0f5 },
+  [hauntedHill]: { fog: 0xb490d9, distance: 76, sunlight: 0xffb280, ground: 0x533d68 },
 }
 
 // Batch all generated props by shape. Geometry in this group belongs to the
@@ -322,6 +325,219 @@ function forest({ box, rock, cone, round }, length, random, spawn, finish) {
   }
 }
 
+function winter({ box, rock, cone, round, lamp }, length, random, spawn, finish) {
+  const snow = 0xf4fbff
+  const red = 0xd62442
+  const gold = 0xffc02d
+  const pine = 0x126851
+  const coal = 0x222e49
+  function fir(x, z, height, decorated) {
+    round(x, height * 0.14, z, 0.6, height * 0.28, 0.6, wood)
+    for (let i = 0; i < 3; i++) {
+      const width = height * (0.69 - i * 0.13)
+      const y = height * (0.37 + i * 0.19)
+      cone(x, y, z, width, height * 0.49, width, i === 0 ? 0x064f49 : pine)
+      cone(x, y + height * 0.075, z, width * 0.82, height * 0.4, width * 0.82, snow)
+      if (!decorated) continue
+      for (let j = 0; j < 8; j++) {
+        const a = j * Math.PI / 4 + i * 0.4
+        const size = height * 0.045
+        lamp(x + Math.sin(a) * width * 0.43, y - height * 0.19, z + Math.cos(a) * width * 0.43,
+          size, size, size, [red, gold, 0x45eaff, 0xff86c6][(i + j) % 4])
+      }
+    }
+    if (decorated) {
+      const r = height * 0.11
+      for (let i = 0; i < 3; i++) lamp(x, height * 1.05, z, r * 0.4, r * 1.65, r * 0.4, gold, i * Math.PI / 3)
+    }
+  }
+  function present(x, z, size, color) {
+    box(x, size * 0.45, z, size, size * 0.9, size, color)
+    box(x, size * 0.84, z, size * 1.08, size * 0.2, size * 1.08, color)
+    for (const yaw of [0, Math.PI / 2])
+      box(x, size * 0.47, z, size * 0.18, size * 0.96, size * 1.1, gold, 0, yaw)
+    for (const side of [-1, 1]) rock(x + side * size * 0.15, size, z, size * 0.39, size * 0.2, size * 0.2, gold, side * 0.5)
+  }
+  function snowman(x, z) {
+    rock(x, 0.84, z, 2, 2.1, 2, snow)
+    rock(x, 2.18, z, 1.56, 1.56, 1.56, snow)
+    round(x, 1.59, z, 1.53, 0.29, 1.53, red)
+    box(x + 0.38, 1.28, z + 0.76, 0.33, 0.84, 0.17, red, 0.22)
+    for (const side of [-1, 1]) {
+      rock(x + side * 0.27, 2.35, z + 0.65, 0.16, 0.16, 0.16, coal)
+      round(x + side * 1.17, 1.25, z, 0.09, 1.2, 0.09, wood, -side * 0.92)
+    }
+    rock(x, 2.12, z + 0.84, 0.27, 0.29, 0.63, 0xff761c)
+    round(x, 2.81, z, 1.78, 0.14, 1.78, coal)
+    round(x, 3.19, z, 1.12, 0.76, 1.12, coal)
+    round(x, 2.99, z, 1.14, 0.2, 1.14, red)
+  }
+  function chalet(x, z, color) {
+    box(x, 2.5, z, 9, 5, 7, color)
+    for (let j = 0; j < 10; j++) box(x, 5 + j * 0.32, z, 9 - j * 0.9, 0.33, 7, color)
+    for (const side of [-1, 1]) {
+      const roll = -side * 0.62
+      box(x + side * 2.5, 6.52, z, 6.45, 0.5, 8.6, wood, roll)
+      box(x + side * 2.5, 6.92, z, 6.5, 0.58, 8.7, snow, roll)
+      const windowX = x + side * 2.65
+      lamp(windowX, 2.7, z + 3.52, 1.8, 1.8, 0.12, 0xffb956)
+      box(windowX, 2.7, z + 3.62, 0.14, 1.8, 0.1, wood)
+      box(windowX, 2.7, z + 3.62, 1.8, 0.14, 0.1, wood)
+      box(windowX, 1.78, z + 3.62, 2.1, 0.16, 0.45, snow)
+    }
+    box(x, 1.65, z + 3.53, 1.84, 3.3, 0.12, pine)
+    box(x + 2.8, 7.33, z - 1, 1.15, 3.2, 1.15, 0x8c3943)
+    box(x + 2.8, 8.95, z - 1, 1.4, 0.24, 1.4, snow)
+    for (let i = -5; i <= 5; i++) lamp(x + i * 0.82, 4.2 + i * i * 0.036, z + 3.76, 0.28, 0.32, 0.28, i % 2 ? gold : red)
+  }
+  for (const side of [-1, 1]) {
+    for (let j = 7; j < length - 5; j += 18) {
+      chalet(side * 26, -j, random() > 0.5 ? 0xae3941 : 0x41688b)
+      fir(side * 31, -j + 5, 11 + random() * 5, false)
+      rock(side * 44, 0, -j, 24, 17, 16, snow)
+    }
+    if (spawn) present(side * 6, 3.4, 1.35, side < 0 ? pine : red)
+    if (finish) {
+      chalet(side * 12, -length - 12, side < 0 ? 0xad3449 : 0x50759a)
+      snowman(side * 5, -length - 5)
+      present(side * 2, -length - 5, 1.7, side < 0 ? red : pine)
+    }
+  }
+  if (finish) {
+    fir(0, -length - 11, 16, true)
+    for (let i = -3; i <= 3; i++) cone(i * 16, 0, -length - 39, 36, 40 + random() * 20, 32, snow)
+  }
+  return (row, depth, accent) => {
+    const z = -(row + (depth - 1) / 2) * tile
+    const size = depth * tile
+    box(0, -0.1, z, edge * 2, 0.21, size, 0xdcecfb)
+    box(0, 0.012, z, 4.6, 0.018, size, 0xa5cbe6)
+    for (let i = 0; i < depth * 6; i++) {
+      const x = (i % 2 ? 1 : -1) * (0.32 + Math.floor(i / 2) * 0.02)
+      rock(x, 0.022, z - size / 2 + 0.3 + i * 0.6, 0.36, 0.025, 0.52, 0xd6edff, 0, x * 0.6)
+    }
+    for (const side of [-1, 1]) {
+      fir(side * (edge + 2), z, 7.5 + random() * 3, true)
+      const x = side * (edge - 0.7)
+      if ((row + accent) % 2 === Number(side > 0)) snowman(x, z)
+      else {
+        present(x, z, 1.45, red)
+        present(x + side * 1.6, z + 0.25, 1.04, pine)
+      }
+      for (let i = 0; i < depth * 8; i++) {
+        const p = z + (random() - 0.5) * (size - 0.75)
+        rock(side * (2.9 + random() * 10.5), 0, p, 0.5 + random(), 0.09, 0.6, snow)
+      }
+    }
+  }
+}
+
+function halloween({ box, rock, cone, round, lamp }, length, random, spawn, finish) {
+  const ink = 0x211934
+  const bark = 0x442940
+  const flame = 0xffdd53
+  // A flat lantern mosaic keeps the path clear and visible on narrow phones.
+  function lanternTile(x, z) {
+    box(x, 0, z, 1.66, 0.04, 1.27, 0xff7816)
+    box(x, 0, z, 1.19, 0.04, 1.62, 0xff7816)
+    box(x, 0.01, z - 0.92, 0.3, 0.05, 0.36, 0xa5bc5d, 0, -0.28)
+    for (const side of [-1, 1]) {
+      box(x + side * 0.32, 0.029, z - 0.24, 0.33, 0.03, 0.2, ink, 0, side * 0.35)
+      box(x + side * 0.45, 0.029, z + 0.18, 0.15, 0.03, 0.22, ink)
+    }
+    box(x, 0.029, z + 0.35, 0.91, 0.03, 0.18, ink)
+  }
+  function pumpkin(x, z, size) {
+    const y = size * 0.43
+    for (let i = 0; i < 8; i++) {
+      const angle = i * Math.PI / 4
+      rock(x + Math.cos(angle) * size * 0.31, y, z + Math.sin(angle) * size * 0.31,
+        size * 0.56, size * 0.93, size * 0.56, i % 2 ? 0xff7711 : 0xe85510)
+    }
+    round(x, size * 0.95, z, size * 0.16, size * 0.36, size * 0.16, 0x536137, -0.25)
+    for (const s of [-1, 1]) {
+      lamp(x + s * size * 0.2, size * 0.59, z + size * 0.51, size * 0.2, size * 0.11, size * 0.1, flame, s * 0.45)
+      lamp(x + s * size * 0.2, size * 0.35, z + size * 0.52, size * 0.13, size * 0.09, size * 0.1, flame, s * 0.45)
+    }
+    lamp(x, size * 0.3, z + size * 0.56, size * 0.31, size * 0.09, size * 0.08, flame)
+  }
+  function tree(x, z, h) {
+    round(x, h * 0.31, z, 0.95, h * 0.64, 0.95, bark, 0.1)
+    round(x, h * 0.77, z, 0.54, h * 0.4, 0.54, bark, -0.4)
+    for (const side of [-1, 1]) {
+      const y = h * (side < 0 ? 0.6 : 0.46)
+      round(x + side * 1.15 - 0.18, y, z, 0.48, 3.8, 0.48, bark, -side * 0.91)
+      round(x + side * 2.6 - 0.18, y + 2.14, z, 0.26, 2.2, 0.26, bark, -side * 0.08)
+      round(x + side * 3.2 - 0.18, y + 1.99, z, 0.2, 1.8, 0.2, bark, -side * 0.99)
+      box(x + side * 1.7, y - 0.4, z, 0.065, 2.3, 0.065, ink)
+      lamp(x + side * 1.7, y - 1.7, z, 0.58, 0.76, 0.58, 0xff9026)
+      cone(x + side * 1.7, y - 1.14, z, 1.04, 0.48, 1.04, ink)
+    }
+  }
+  function tower(x, z, width, h) {
+    box(x, h / 2, z, width, h, width, 0x49325f)
+    box(x, h, z, width * 1.13, 0.38, width * 1.13, ink)
+    cone(x, h + width * 0.73, z, width * 1.55, width * 1.5, width * 1.55, ink)
+    round(x, h + width * 1.5, z, 0.14, 2, 0.14, ink)
+    for (let y = h - 2; y > 1; y -= 3) {
+      for (const side of [-1, 1]) {
+        const offset = side * width * 0.24
+        lamp(x + offset, y, z + width / 2, 0.78, 1.5, 0.14, 0xff9736)
+        box(x + offset, y, z + width / 2 + 0.1, 0.1, 1.6, 0.12, ink)
+        lamp(x + side * width / 2, y, z, 0.12, 1.5, 0.82, 0xff9736)
+      }
+    }
+  }
+  for (const side of [-1, 1]) {
+    for (let j = 7; j < length - 5; j += 15) {
+      tower(side * 27, -j, 6.5, 8 + random() * 8)
+      tree(side * 23, -j + 4, 10)
+      rock(side * 40, -2, -j, 23, 22, 15, 0x36264d)
+    }
+    if (spawn) pumpkin(side * 5.6, 3.5, 1.6)
+    if (finish) {
+      tower(side * 6, -length - 14, 6, 11)
+      tree(side * 11, -length - 6, 10)
+      pumpkin(side * 4, -length - 4, 2.6)
+    }
+  }
+  if (finish) {
+    tower(0, -length - 15, 8, 15)
+    box(0, 2.2, -length - 10.9, 3.6, 4.4, 0.4, ink)
+    lamp(0, 4.8, -length - 10.6, 1, 1, 0.15, flame, Math.PI / 4)
+  }
+  return (row, depth, accent) => {
+    const z = -(row + (depth - 1) / 2) * tile
+    for (const side of [-1, 1]) {
+      tree(side * (edge + 3.5), z, 7 + random() * 3)
+      pumpkin(side * (edge - 0.2), z, 2.3)
+      pumpkin(side * (edge + 1.8), z + 0.65, 1.25)
+      for (let i = 0; i < 3; i++) {
+        const x = side * (edge + 4 + i * 2.1)
+        box(x, 0.84, z, 1.4, 1.8, 0.5, 0x827592)
+        rock(x, 1.66, z, 1.51, 1.1, 0.57, 0x827592)
+        box(x, 1.1, z + 0.27, 0.18, 1, 0.07, ink)
+        box(x, 1.3, z + 0.27, 0.74, 0.17, 0.07, ink)
+      }
+    }
+    for (let j = 0; j < depth; j++) {
+      const path = -(row + j) * tile
+      const mark = (accent === 1 ? -1 : 1) * 3.35
+      if (!j) lanternTile(mark, path)
+      for (let k = 0; k < 3; k++)
+        rock((k - 1) * 1.36, -0.08, path, 1.56, 0.27, 3.4, (k + j) % 2 ? 0x9585ac : 0x84749e)
+      for (let k = 0; k < 30; k++) {
+        const x = (k % 2 ? 1 : -1) * (2.6 + random() * 11)
+        if (!j && Math.abs(x - mark) < 1.1) continue
+        rock(x, 0.02, path + random() * 3 - 1.5, 0.27, 0.09, 0.52,
+          [0xf99236, 0xd34732, 0xffcc55][(k + accent) % 3], 0, random() * Math.PI)
+      }
+    }
+  }
+}
+
+const landscapes = { Forest: forest, Countryside: farm, [snowVillage]: winter, [hauntedHill]: halloween }
+
 export function buildLandscape(scene, game, section, road, tunnel, building) {
   const props = shapes()
   const { box } = props
@@ -340,9 +556,7 @@ export function buildLandscape(scene, game, section, road, tunnel, building) {
   box(0, -0.31, (behind - length - ahead) / 2, 160, 0.5, length + behind + ahead, lighting[environment].ground)
   const safeArea = urban
     ? city(props, scene, building, length, streets, random, spawn, finish)
-    : environment === 'Forest'
-      ? forest(props, length, random, spawn, finish)
-      : farm(props, length, random, spawn, finish)
+    : landscapes[environment](props, length, random, spawn, finish)
   safeArea(0, 1, 0, true)
   for (const { start: absoluteStart, count, rest, trees, accent } of streets) {
     const start = absoluteStart - origin

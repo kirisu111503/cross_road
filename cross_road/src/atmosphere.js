@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { skyState } from './weather'
 import { lighting, tile } from './environments'
+import { hauntedHill, snowVillage } from './holidays'
 import { presets } from './preferences'
 
 const { lerp } = THREE.MathUtils
@@ -103,8 +104,11 @@ function fireflies({ time, day, cover }) {
 
 // The same drop positions drive the streaks and ground ripples. Wrap around
 // the player in world space so the rain doesn't move with the camera.
-function rainField() {
-  const uniforms = { time: { value: 0 }, center: { value: new THREE.Vector2() }, strength: { value: 0 } }
+function weatherField() {
+  const uniforms = {
+    time: { value: 0 }, center: { value: new THREE.Vector2() },
+    strength: { value: 0 }, snowfall: { value: 0 },
+  }
   const count = presets.High.drops
   const seeds = new Float32Array(count * 6)
   for (let i = 0; i < seeds.length; i += 6) {
@@ -174,10 +178,44 @@ function rainField() {
     `,
     }),
   )
-  drops.frustumCulled = rings.frustumCulled = false
+  // Reuse the seed buffer but give flakes a slower descent and a sideways drift.
+  const flakesGeometry = new THREE.BufferGeometry()
+  flakesGeometry.setAttribute('position', points.getAttribute('position'))
+  const flakes = new THREE.Points(
+    flakesGeometry,
+    new THREE.ShaderMaterial({
+      uniforms,
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+        uniform float time,snowfall;
+        uniform vec2 center;
+        varying float opacity;
+        void main(){
+          vec2 span=vec2(40.,42.);
+          float phase=fract(time*(.11+.09*position.z)+position.y);
+          vec2 drift=vec2(time*.52+sin(time*1.42+position.z*40.),.4*cos(time+position.x*30.));
+          vec2 ground=mod(position.xz*span+drift-center+span*.5,span)-span*.5+center;
+          vec4 pos=modelViewMatrix*vec4(ground.x,(1.-phase)*15.,ground.y,1.);
+          gl_Position=projectionMatrix*pos;
+          gl_PointSize=clamp((26.+position.y*35.)/max(1.,-pos.z),1.,6.);
+          opacity=snowfall*smoothstep(2.,6.,-pos.z)*(1.-smoothstep(17.,29.,-pos.z));
+          opacity*=1.-smoothstep(.94,1.,phase);
+        }
+      `,
+      fragmentShader: `
+        varying float opacity;
+        void main(){
+          float flake=1.-smoothstep(.22,.5,length(gl_PointCoord-.5));
+          gl_FragColor=vec4(.97,.99,1.,opacity*flake);
+        }
+      `,
+    }),
+  )
+  flakes.frustumCulled = drops.frustumCulled = rings.frustumCulled = false
   const field = new THREE.Group()
-  field.add(drops, rings)
-  return { field, uniforms, drops, rings }
+  field.add(drops, rings, flakes)
+  return { field, uniforms, drops, rings, flakes }
 }
 
 // Reuse one pool of light footprints for the visible traffic instead of
@@ -241,7 +279,7 @@ export function createHeadlights(scene, capacity) {
 
 export function createAtmosphere(scene, clouds, sun, ambient, shadow, road) {
   const dome = skyDome(clouds)
-  const { field, uniforms, drops, rings } = rainField()
+  const { field, uniforms, drops, rings, flakes } = weatherField()
   const insects = fireflies(dome.material.uniforms)
   scene.add(dome, field, insects)
   const roadSurface = road.getObjectByName('Box002_RoadBase_0').material
@@ -257,6 +295,7 @@ export function createAtmosphere(scene, clouds, sun, ambient, shadow, road) {
     midnight: new THREE.Color(0x172950),
     mist: new THREE.Color(0xb2c8d9),
     eveningMist: new THREE.Color(0x435679),
+    hauntedNight: new THREE.Color(0x462058),
   }
   const sunTint = new THREE.Color(),
     nextTint = new THREE.Color(),
@@ -277,10 +316,14 @@ export function createAtmosphere(scene, clouds, sun, ambient, shadow, road) {
       elevation,
       daylight: day,
       twilight: dusk,
-      rain,
+      rain: precipitation,
       fog,
     } = game ? skyState(game.weather, weatherEnabled) : clear
-    const cover = 0.82 * rain + 0.96 * fog
+    const winter = from?.environment === snowVillage ? 1 - blend : to?.environment === snowVillage ? blend : 0
+    const haunted = from?.environment === hauntedHill ? 1 - blend : to?.environment === hauntedHill ? blend : 0
+    const snow = weatherEnabled ? winter * (0.74 + 0.26 * precipitation) : 0
+    const rain = precipitation * (1 - winter)
+    const cover = 0.82 * precipitation + 0.96 * fog
     const night = 1 - day
     const time = game?.weather.time ?? 0
     dome.visible = !!game
@@ -317,7 +360,7 @@ export function createAtmosphere(scene, clouds, sun, ambient, shadow, road) {
     ambient.groundColor.set(0xc3dbff).lerp(palette.eveningMist, night)
     ambient.intensity = lerp(1.38, 1.85, day) * (1 - 0.12 * cover * day)
     haze.set(light.fog).lerp(nextTint.set(nextLight.fog), blend)
-    scene.fog.color.copy(palette.midnight).lerp(haze, day).lerp(palette.dusk, dusk)
+    scene.fog.color.copy(palette.midnight).lerp(palette.hauntedNight, haunted).lerp(haze, day).lerp(palette.dusk, dusk)
     scene.fog.color.lerp(haze.copy(palette.eveningMist).lerp(palette.mist, day), cover)
     // Keep the nearest lanes legible even on the taller portrait camera.
     scene.fog.near = lerp(18, Math.max(13, camera.position.y + 4), fog)
@@ -327,15 +370,19 @@ export function createAtmosphere(scene, clouds, sun, ambient, shadow, road) {
     shadow.opacity = 1 - 0.55 * cover - 0.23 * night
     roadSurface.roughness = lerp(originalRoughness, 0.24, rain)
     roadSurface.color.copy(base).multiplyScalar(1 - 0.3 * rain)
-    field.visible = rain > 0.001
+    field.visible = rain > 0.001 || snow > 0.001
     if (field.visible) {
+      drops.visible = rain > 0.001
       drops.geometry.setDrawRange(0, preset.drops * 2)
-      rings.visible = preset.ripples > 0
+      rings.visible = drops.visible && preset.ripples > 0
       rings.geometry.setDrawRange(0, preset.ripples)
+      flakes.visible = snow > 0.001
+      flakes.geometry.setDrawRange(0, preset.drops)
       uniforms.time.value = time
       uniforms.center.value.set(game.viewX * tile, -game.view * tile - 8)
       uniforms.strength.value = rain
+      uniforms.snowfall.value = snow
     }
-    return Math.min(1, night * 0.95 + rain * 0.5 + fog * 0.54)
+    return Math.min(1, night * 0.95 + rain * 0.5 + fog * 0.54 + haunted * 0.36)
   }
 }
